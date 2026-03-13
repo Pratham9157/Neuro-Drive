@@ -1,0 +1,657 @@
+/* ══════════════════════════════════════════════════════════════════════
+   NeuroRacer — style.css
+   3-panel layout: collapsible left sidebar | car canvas | collapsible
+   right sidebar. Both panels slide open/closed with CSS transitions.
+   Car canvas (flex:1) auto-fills all remaining space.
+═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Reset & base ──────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+    background: #0d1117;
+    font-family: 'Segoe UI', system-ui, Arial, sans-serif;
+    color: #d1d5db;
+    font-size: 14px;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   SIDEBAR GROUPS
+   Each group is a flex row:
+     leftGroup  = [sidebar] [tab]
+     rightGroup = [tab] [sidebar]
+   The tab is always visible; only the sidebar collapses.
+═══════════════════════════════════════════════════════════════════════ */
+
+.sidebar-group {
+    display: flex;
+    flex-shrink: 0;
+    align-items: stretch;
+    position: relative;
+    z-index: 10;
+}
+
+/* ── Sidebars ───────────────────────────────────────────────────────── */
+
+.sidebar {
+    width: 256px;
+    overflow: hidden;               /* hides content while collapsing  */
+    transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    background: #161b22;
+    display: flex;
+    flex-direction: column;
+}
+
+.sidebar.collapsed { width: 0; }
+
+.sidebar-left  { border-right: 1px solid #21262d; }
+.sidebar-right { border-left:  1px solid #21262d; }
+
+/* Inner scroll container — fixed width so content doesn't squish ──── */
+.sidebar-inner {
+    width: 256px;           /* must match .sidebar width */
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 16px 14px 20px;
+    scrollbar-width: thin;
+    scrollbar-color: #30363d #161b22;
+}
+.sidebar-inner::-webkit-scrollbar       { width: 3px; }
+.sidebar-inner::-webkit-scrollbar-thumb { background: #30363d; border-radius: 2px; }
+
+/* Network sidebar inner — no padding, canvas fills it */
+.net-inner {
+    padding: 0;
+    gap: 0;
+}
+
+/* ── Pull tabs ──────────────────────────────────────────────────────── */
+
+.sidebar-tab {
+    width: 28px;
+    flex-shrink: 0;
+    background: #1c2128;
+    border: none;
+    color: #6e7681;
+    font-size: 0.95rem;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    transition: background 0.15s, color 0.15s;
+    user-select: none;
+    padding: 8px 0;
+    animation: tab-pulse 1.2s ease-in-out 0.8s 2;
+}
+.sidebar-tab:hover { background: #30363d; color: #f0883e; }
+
+/* Arrow glyph inside the tab */
+.sidebar-tab .tab-arrow {
+    font-size: 1rem;
+    line-height: 1;
+}
+
+/* Vertical label text */
+.sidebar-tab .tab-label {
+    font-size: 0.52rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    text-transform: uppercase;
+    color: inherit;
+    opacity: 0.75;
+}
+
+/* Pulse on load so users notice the tabs are clickable */
+@keyframes tab-pulse {
+    0%   { background: #1c2128; color: #6e7681; }
+    50%  { background: #2d333b; color: #f0883e; box-shadow: 0 0 8px #f0883e55; }
+    100% { background: #1c2128; color: #6e7681; }
+}
+
+/* left tab is on the right of the left group → natural order */
+/* right tab is on the left of the right group → natural order (first in DOM) */
+.left-tab  { border-left:  1px solid #21262d; }
+.right-tab { border-right: 1px solid #21262d; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   CENTRE — Car canvas pane
+═══════════════════════════════════════════════════════════════════════ */
+
+#carPane {
+    flex: 1;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-start;
+    background: #090e16;
+    min-width: 200px;
+}
+
+#carCanvas { display: block; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   LEFT SIDEBAR CONTENT
+═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Brand header ───────────────────────────────────────────────────── */
+
+.s-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+    flex-shrink: 0;
+}
+
+.brand {
+    font-size: 1.2rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: #f0f6fc;
+}
+.brand span { color: #f0883e; }
+
+.mode-badge {
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 99px;
+    background: #21262d;
+    color: #8b949e;
+    border: 1px solid #30363d;
+    white-space: nowrap;
+}
+
+/* ── Sections ───────────────────────────────────────────────────────── */
+
+.s-section {
+    margin-bottom: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.s-label {
+    font-size: 0.58rem;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #484f58;
+    font-weight: 600;
+    margin-bottom: 2px;
+}
+
+.s-label-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+.pct-label { font-size: 0.7rem; color: #f0883e; font-weight: 700; }
+
+/* ── 4-cell stat row ────────────────────────────────────────────────── */
+
+.stat-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    gap: 6px;
+}
+
+.stat-cell {
+    background: #21262d;
+    border: 1px solid #30363d;
+    border-radius: 7px;
+    padding: 7px 6px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
+.stat-val {
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1;
+    color: #c9d1d9;
+}
+.stat-val.amber { color: #f0883e; }
+.stat-val.green { color: #3fb950; }
+.stat-val.gold  { color: #e3b341; }
+.stat-val.red   { color: #f85149; }
+
+.stat-key {
+    font-size: 0.52rem;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #484f58;
+}
+
+/* ── Progress bar ───────────────────────────────────────────────────── */
+
+.prog-track {
+    height: 6px;
+    background: #21262d;
+    border-radius: 3px;
+    overflow: hidden;
+}
+.prog-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #3fb950 0%, #f0883e 100%);
+    border-radius: 3px;
+    transition: width 0.3s ease;
+}
+
+/* ── Leaderboard ────────────────────────────────────────────────────── */
+
+.ldr-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.ldr-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-size: 0.8rem;
+    background: #0d1117;
+    color: #8b949e;
+    border: 1px solid #21262d;
+}
+.ldr-rank {
+    font-size: 0.6rem;
+    font-weight: 700;
+    min-width: 22px;
+    color: #484f58;
+}
+.r1 { color: #f0883e; }
+.r2 { color: #8b949e; }
+.r3 { color: #c9961a; }
+
+.ldr-empty {
+    color: #484f58 !important;
+    font-size: 0.75rem;
+    justify-content: center !important;
+    font-style: italic;
+}
+
+/* ── Buttons ────────────────────────────────────────────────────────── */
+
+.btn-grid2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+.btn-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.btn {
+    padding: 8px 10px;
+    border: none;
+    border-radius: 7px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    cursor: pointer;
+    color: #fff;
+    transition: opacity 0.12s, transform 0.08s;
+    text-align: center;
+    white-space: nowrap;
+}
+.btn:hover  { opacity: 0.82; }
+.btn:active { transform: scale(0.97); }
+
+.btn-full { width: 100%; }
+
+.btn-gold    { background: #92600a; }
+.btn-amber   { background: #92600a; }
+.btn-teal    { background: #0c6b58; }
+.btn-danger  { background: #8b1a1a; }
+.btn-red     { background: #8b1a1a; }
+.btn-blue    { background: #1d4ed8; }
+.btn-purple  { background: #581c87; }
+.btn-green   { background: #065f46; }
+.btn-orange  { background: #92340a; }
+.btn-outline {
+    background: transparent;
+    border: 1px solid #30363d;
+    color: #8b949e;
+}
+.btn-outline:hover { border-color: #f0883e; color: #f0883e; }
+.btn-pause {
+    background: #7c3a00;
+    color: #f0883e;
+    border: 1px solid #f0883e55;
+    font-weight: 700;
+}
+.btn-pause:hover { background: #a04a00; border-color: #f0883e; }
+
+/* ── Footer ─────────────────────────────────────────────────────────── */
+
+.s-footer {
+    margin-top: auto;
+    padding-top: 10px;
+    font-size: 0.58rem;
+    color: #30363d;
+    text-align: center;
+    line-height: 1.5;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   RIGHT SIDEBAR — Neural network
+═══════════════════════════════════════════════════════════════════════ */
+
+.net-header {
+    font-size: 0.58rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: #30363d;
+    text-align: center;
+    padding: 8px 0 2px;
+    flex-shrink: 0;
+}
+
+#networkCanvas {
+    display: block;
+    width: 100% !important;
+    flex: 1;
+    min-height: 0;   /* prevents intrinsic canvas height from pushing the flex container */
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════════════════════════════ */
+
+#toast {
+    position: fixed;
+    bottom: -60px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #161b22;
+    color: #f0883e;
+    border: 1px solid #f0883e;
+    padding: 8px 22px;
+    border-radius: 99px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    z-index: 9000;
+    transition: bottom 0.28s ease;
+    white-space: nowrap;
+    pointer-events: none;
+}
+#toast.toast-show { bottom: 24px; }
+
+
+#carCanvas {
+    display: block;
+    background: #181828;
+}
+
+/* ═══════════════════════ CENTRE — HUD panel ════════════════════════════ */
+
+#hud {
+    width: 220px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 10px;
+    background: #0d0d1e;
+    border-right: 2px solid #1e1e3a;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #FFD700 #0d0d1e;
+}
+
+#hudTitle {
+    font-size: 1.4rem;
+    font-weight: 900;
+    letter-spacing: 1px;
+    color: #fff;
+    text-align: center;
+    padding: 6px 0 2px;
+}
+.title-accent { color: #FFD700; }
+
+#roadType.badge {
+    text-align: center;
+    background: #1e1e3a;
+    border: 1px solid #333;
+    border-radius: 20px;
+    font-size: 0.7rem;
+    padding: 2px 10px;
+    color: #aaa;
+    letter-spacing: 0.5px;
+    margin-bottom: 2px;
+}
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+
+.hud-card {
+    background: #12122a;
+    border: 1px solid #1e1e3a;
+    border-radius: 8px;
+    padding: 10px;
+}
+
+/* ── Stat grid ─────────────────────────────────────────────────────────── */
+
+.stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+.stat-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.stat-label {
+    font-size: 0.6rem;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.stat-value {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: #fff;
+}
+.stat-value.gold   { color: #FFD700; }
+.stat-value.green  { color: #00e676; }
+.mb4  { margin-bottom: 4px; }
+.mb6  { margin-bottom: 6px; }
+
+/* ── Progress bar ──────────────────────────────────────────────────────── */
+
+.progress-track {
+    height: 8px;
+    background: #1e1e3a;
+    border-radius: 4px;
+    overflow: hidden;
+}
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #00e676, #FFD700);
+    border-radius: 4px;
+    transition: width 0.3s ease;
+}
+.progress-pct {
+    font-size: 0.7rem;
+    color: #FFD700;
+    text-align: right;
+    margin-top: 2px;
+}
+
+/* ── Scoreboard ────────────────────────────────────────────────────────── */
+
+.scoreboard {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.scoreboard li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.85rem;
+    color: #ccc;
+    padding: 2px 4px;
+    border-radius: 4px;
+    background: #0d0d1e;
+}
+.scoreboard li:first-child { background: #1a1600; }
+.rank       { font-size: 0.65rem; color: #555; font-weight: 600; min-width: 22px; }
+.rank.gold  { color: #FFD700; }
+.rank.silver{ color: #c0c0c0; }
+.rank.bronze{ color: #cd7f32; }
+
+/* ── Button group ──────────────────────────────────────────────────────── */
+
+.btn-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.btn {
+    width: 100%;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    color: #fff;
+    transition: opacity 0.15s, transform 0.1s;
+    text-align: left;
+}
+.btn:hover  { opacity: 0.85; }
+.btn:active { transform: scale(0.97); }
+
+.btn-gold    { background: #b8860b; }
+.btn-danger  { background: #b71c1c; }
+.btn-blue    { background: #1565c0; }
+.btn-purple  { background: #6a1b9a; }
+.btn-teal    { background: #00695c; }
+.btn-orange  { background: #bf360c; }
+.btn-outline {
+    background: transparent;
+    border: 1px solid #333;
+    color: #aaa;
+}
+.btn-outline:hover { border-color: #FFD700; color: #FFD700; }
+
+/* ── Footer ─────────────────────────────────────────────────────────────── */
+
+.hud-footer {
+    font-size: 0.6rem;
+    color: #444;
+    text-align: center;
+    padding-top: 4px;
+    line-height: 1.5;
+}
+
+/* ═══════════════════════ RIGHT — Network pane ════════════════════════════ */
+
+#networkPane {
+    flex: 1;
+    min-width: 220px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    overflow: hidden;
+    background: #07070f;
+}
+
+#networkCanvas {
+    width: 100% !important;
+    display: block;
+}
+
+.net-label {
+    font-size: 0.65rem;
+    color: #333;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    text-align: center;
+    width: 100%;
+    padding: 6px 0 2px;
+}
+
+#networkCanvas {
+    display: block;
+}
+
+/* ═══════════════════════ Toast notifications ═════════════════════════════ */
+
+#toast {
+    position: fixed;
+    bottom: -60px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1a1a2e;
+    color: #FFD700;
+    border: 1px solid #FFD700;
+    padding: 8px 20px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    z-index: 2000;
+    transition: bottom 0.3s ease;
+    white-space: nowrap;
+}
+#toast.toast-show { bottom: 24px; }
+
+/* ═══════════════════════ Finish overlay ══════════════════════════════════ */
+.finish-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.72);
+    z-index: 3000;
+    align-items: center;
+    justify-content: center;
+}
+.finish-card {
+    background: #1a1a2e;
+    border: 2px solid #FFD700;
+    border-radius: 16px;
+    padding: 36px 44px;
+    text-align: center;
+    min-width: 300px;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.8);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    animation: finish-pop 0.3s cubic-bezier(.17,.67,.35,1.4);
+}
+@keyframes finish-pop {
+    from { transform: scale(0.7); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+}
+.finish-trophy { font-size: 3rem; line-height: 1; }
+.finish-title  { color: #FFD700; font-size: 1.5rem; font-weight: 700; letter-spacing: 0.02em; }
+.finish-time   { color: #e0e0e0; font-size: 1.15rem; font-weight: 600; min-height: 1.4em; }
+.finish-btns   { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+
+/* ═══════════════════════ Scrollbar styling ════════════════════════════════ */
+
+#hud::-webkit-scrollbar { width: 4px; }
+#hud::-webkit-scrollbar-thumb { background: #FFD700; border-radius: 2px; }
+#hud::-webkit-scrollbar-track { background: transparent; }
