@@ -4,218 +4,390 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NeuroRacer — Self-Driving AI</title>
-    <link rel="stylesheet" href="css/style.css">
+    <!-- Only our own files may run. `file:` keeps double-clicking this page working and means nothing on a website. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data: blob:; media-src https: blob:; connect-src https://api.audius.co; worker-src blob:; frame-src https://open.spotify.com https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'">
+    <title>NeuroRacer</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%2310161b'/><path d='M7 25V7l18 18V7' fill='none' stroke='%23ff6a2b' stroke-width='4'/></svg>">
+    <link rel="stylesheet" href="css/app.css">
 </head>
 
-<body>
+<body data-mode="train" class="titled">
+    <canvas id="stage" aria-label="3D view of the track"></canvas>
 
-    <!-- ══════════════════════════════════════════════════════════════
-         LEFT SIDEBAR GROUP
-         sidebar-group is a flex-row; the sidebar collapses to
-         width:0 while the tab (18 px strip) always stays visible.
-    ══════════════════════════════════════════════════════════════════ -->
-    <div class="sidebar-group" id="leftGroup">
-
-        <aside id="leftSidebar" class="sidebar sidebar-left">
-            <div class="sidebar-inner">
-
-                <!-- ── Brand header ───────────────────────────────── -->
-                <div class="s-header">
-                    <div class="brand"><span>Neuro</span>Racer</div>
-                    <div id="roadType" class="mode-badge">Straight Road</div>
-                </div>
-
-                <!-- ════════ AI HUD ════════════════════════════════ -->
-                <div id="aiHUD">
-
-                    <!-- Live stats: 4-cell grid -->
-                    <div class="s-section">
-                        <div class="s-label">Live Stats</div>
-                        <div class="stat-row">
-                            <div class="stat-cell">
-                                <div class="stat-val amber" id="genNum">1</div>
-                                <div class="stat-key">Gen</div>
-                            </div>
-                            <div class="stat-cell">
-                                <div class="stat-val" id="carsAlive">200/200</div>
-                                <div class="stat-key">Alive</div>
-                            </div>
-                            <div class="stat-cell">
-                                <div class="stat-val green" id="currentBestScore">0</div>
-                                <div class="stat-key">Best</div>
-                            </div>
-                            <div class="stat-cell">
-                                <div class="stat-val gold" id="allTimeBestScoreEl">0</div>
-                                <div class="stat-key" id="recordLabel">Record</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Track progress -->
-                    <div class="s-section">
-                        <div class="s-label-row">
-                            <span class="s-label" style="margin-bottom:0">Track Progress</span>
-                            <span class="pct-label" id="progressPct">0%</span>
-                        </div>
-                        <div class="prog-track">
-                            <div class="prog-fill" id="progressBar" style="width:0%"></div>
-                        </div>
-                    </div>
-
-                    <!-- Top-5 leaderboard -->
-                    <div class="s-section">
-                        <div class="s-label">Top 5 This Gen</div>
-                        <ol class="ldr-list" id="scoreList">
-                            <li><span class="ldr-rank r1">#1</span><span id="score0">—</span></li>
-                            <li><span class="ldr-rank r2">#2</span><span id="score1">—</span></li>
-                            <li><span class="ldr-rank r3">#3</span><span id="score2">—</span></li>
-                            <li><span class="ldr-rank">#4</span><span id="score3">—</span></li>
-                            <li><span class="ldr-rank">#5</span><span id="score4">—</span></li>
-                        </ol>
-                    </div>
-
-                    <!-- Action buttons -->
-                    <div class="s-section">
-                        <div class="btn-grid2">
-                            <button id="saveBtn" class="btn btn-gold">💾 Save Brain</button>
-                            <button id="loadBrainBtn" class="btn btn-teal">🧠 Load Brain</button>
-                            <button id="discardBtn" class="btn btn-danger">🗑 Discard Brain</button>
-                            <button id="resetScoreBtn" class="btn btn-danger">🔄 Reset Scores</button>
-                        </div>
-                        <div class="btn-stack">
-                            <button id="nextGenBtn" class="btn btn-blue">⏭ Next Generation</button>
-                            <button id="startGen1Btn" class="btn btn-outline">🔄 Restart Gen 1</button>
-                            <button class="pauseBtn btn btn-pause">⏸ Pause</button>
-                            <button id="editTrackBtn" class="btn btn-purple">🗺 Edit Track</button>
-                            <button id="driveBtn" class="btn btn-teal">🎮 Drive Manually</button>
-                            <button id="toggleNetBtn" class="btn btn-outline">👁 Hide Network</button>
-                        </div>
-                    </div>
-
-                </div><!-- /aiHUD -->
-
-                <!-- ════════ PLAYER HUD ═════════════════════════════ -->
-                <div id="playerHUD" style="display:none">
-
-                    <div class="s-section">
-                        <div class="s-label">Player Stats</div>
-                        <div class="stat-row">
-                            <div class="stat-cell">
-                                <div class="stat-val green" id="playerTimer">0.0s</div>
-                                <div class="stat-key">Time</div>
-                            </div>
-                            <div class="stat-cell">
-                                <div class="stat-val red" id="playerCrashes">0</div>
-                                <div class="stat-key">Crashes</div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="s-section">
-                        <div class="s-label">Top 10 Leaderboard</div>
-                        <ol class="ldr-list" id="playerLeaderboard">
-                            <li class="ldr-empty">No scores yet</li>
-                        </ol>
-                    </div>
-
-                    <div class="s-section">
-                        <button class="pauseBtn btn btn-pause btn-full">⏸ Pause</button>
-                        <button id="aiModeBtn" class="btn btn-blue btn-full">🤖 Back to AI</button>
-                        <button id="editTrackBtn2" class="btn btn-purple btn-full" onclick="trackEditor.show()">🗺
-                            Change Track</button>
-                    </div>
-
-                </div><!-- /playerHUD -->
-
-                <div class="s-footer">Best brain auto-saved on record · ESC closes editor</div>
-
-            </div><!-- /sidebar-inner -->
-        </aside>
-
-        <!-- Pull tab — always visible on the right edge of the left group -->
-        <button class="sidebar-tab left-tab" id="leftTab" onclick="toggleSidebar('left')" title="Toggle controls">
-            <span class="tab-arrow">&#8249;</span>
-            <span class="tab-label">Menu</span>
-        </button>
-
-    </div><!-- /leftGroup -->
-
-
-    <!-- ══════════════════════════════════════════════════════════════
-         CENTRE — Car canvas (flex:1, auto-fills remaining space)
-    ══════════════════════════════════════════════════════════════════ -->
-    <div id="carPane">
-        <canvas id="carCanvas"></canvas>
-    </div>
-
-
-    <!-- ══════════════════════════════════════════════════════════════
-         RIGHT SIDEBAR GROUP
-         Tab is first in DOM → sits on LEFT edge of the group.
-    ══════════════════════════════════════════════════════════════════ -->
-    <div class="sidebar-group" id="rightGroup">
-
-        <!-- Pull tab — always visible on the left edge of the right group -->
-        <button class="sidebar-tab right-tab" id="rightTab" onclick="toggleSidebar('right')" title="Toggle network">
-            <span class="tab-arrow">&#8250;</span>
-            <span class="tab-label">Net</span>
-        </button>
-
-        <aside id="rightSidebar" class="sidebar sidebar-right">
-            <div class="sidebar-inner net-inner">
-                <div class="net-header">NEURAL NETWORK</div>
-                <canvas id="networkCanvas"></canvas>
-            </div>
-        </aside>
-
-    </div><!-- /rightGroup -->
-
-
-    <!-- ════════════════════ Toast ════════════════════════════════════════ -->
-    <div id="toast"></div>
-
-    <!-- ════════════════════ Finish overlay (player/custom mode) ══════════ -->
-    <div id="finishOverlay" class="finish-overlay">
-        <div class="finish-card">
-            <div class="finish-trophy">🏁</div>
-            <div class="finish-title">Track Complete!</div>
-            <div class="finish-time" id="finishTimeDisplay"></div>
-            <div class="finish-btns">
-                <button class="btn btn-gold btn-full" onclick="finishRestartSameMap()">🔄 Race Again</button>
-                <button class="btn btn-purple btn-full" onclick="finishOpenEditor()">🗺 Try Different Track</button>
-            </div>
+    <header class="bar">
+        <h1>Neuro<b>Racer</b></h1>
+        <nav class="modes" aria-label="Mode">
+            <button data-mode-btn="train" aria-pressed="true">Train</button>
+            <button data-mode-btn="race" aria-pressed="false">Race</button>
+            <button data-mode-btn="city" aria-pressed="false">City</button>
+        </nav>
+        <button id="trackBtn" class="track-btn" title="Choose or draw a track"><span id="trackName">Harbour Ring</span><small id="trackLen"></small></button>
+        <button id="makeBtn" class="make-btn" title="Draw a track with your mouse and let the cars learn it">+ Make a track</button>
+        <div class="bar-right">
+            <label class="clock">Time <input id="hour" type="range" min="0" max="23.9" step="0.1" aria-label="Time of day"><output id="hourOut"></output></label>
+            <button id="awardsBtn" title="Achievements">Awards <small id="awardsCount"></small></button>
+            <button id="rainBtn" aria-pressed="false">Rain</button>
+            <button id="soundBtn" aria-pressed="true">Sound</button>
+            <button id="helpBtn">Help</button>
         </div>
-    </div>
+    </header>
 
+    <p id="makeSign" hidden><span>You can make your own tracks. Draw any loop with the mouse and watch the cars learn it.</span><button id="makeSignOk">Got it</button></p>
 
-    <!-- ════════════════════ Sidebar toggle ══════════════════════════════ -->
-    <script>
-        function toggleSidebar(side) {
-            const sidebar = document.getElementById(side + 'Sidebar');
-            const tab = document.getElementById(side + 'Tab');
-            const isNowCollapsed = sidebar.classList.toggle('collapsed');
-            const arrow = tab.querySelector('.tab-arrow');
-            if (arrow) {
-                arrow.innerHTML = (side === 'left')
-                    ? (isNowCollapsed ? '&#8250;' : '&#8249;')
-                    : (isNowCollapsed ? '&#8249;' : '&#8250;');
-            }
-        }
-    </script>
+    <!-- ── Training lab ─────────────────────────────────────────── -->
+    <aside id="panelLeft" class="panel left train-only" aria-label="Evolution">
+        <div class="gen">
+            <div><span>Generation</span><strong id="gen">1</strong></div>
+            <div><span>Alive</span><strong><i id="alive">0</i><small id="popSize"></small></strong></div>
+        </div>
+        <div class="meter" title="Time left in this generation"><i id="genTime"></i></div>
+        <dl class="facts">
+            <div><dt>Best distance</dt><dd id="bestDist">–</dd></div>
+            <div><dt id="recLabel">Best lap</dt><dd id="bestLap">–</dd></div>
+            <div><dt>Survived last time</dt><dd id="survived">–</dd></div>
+            <div><dt>Champion</dt><dd id="champInfo">–</dd></div>
+        </dl>
+        <div class="tabs" role="tablist">
+            <button role="tab" data-tab="progress" aria-selected="true">Progress</button>
+            <button role="tab" data-tab="species" aria-selected="false">Species</button>
+            <button role="tab" data-tab="ancestry" aria-selected="false">Ancestry</button>
+            <button role="tab" data-tab="log" aria-selected="false">Log</button>
+        </div>
+        <div class="tab-body" id="tab-progress">
+            <div class="chart-head"><h2>Score per generation</h2><p class="key"><i class="k-best"></i>Best <i class="k-med"></i>Median</p></div>
+            <canvas id="fitChart"></canvas>
+            <h2>How the last generation ended</h2>
+            <ul id="why" class="bars"></ul>
+        </div>
+        <div class="tab-body" id="tab-species" hidden>
+            <div class="chart-head"><h2>Cars in each species</h2></div>
+            <canvas id="spChart"></canvas>
+            <ul id="spList" class="chips"></ul>
+            <p class="note">Brains that think alike form a species. New ideas compete inside their own species first, which gives them time to improve.</p>
+        </div>
+        <div class="tab-body" id="tab-ancestry" hidden>
+            <h2>How the champion came to be</h2>
+            <ol id="lineage" class="lineage"><li class="note">Appears after the first generation.</li></ol>
+        </div>
+        <div class="tab-body" id="tab-log" hidden>
+            <div class="scroll"><table><thead><tr><th>Gen</th><th>Best</th><th>Median</th><th>Distance</th><th>Neurons</th></tr></thead><tbody id="log"></tbody></table></div>
+        </div>
+        <details class="tune">
+            <summary>Training settings</summary>
+            <label>Mutation <input id="mutation" type="range" min="0.3" max="2.5" step="0.1" value="1"><output id="mutationOut">1.0×</output></label>
+            <label>Population <select id="population"><option>80</option><option selected>150</option><option>250</option></select></label>
+            <label class="check"><input id="transfer" type="checkbox"> Carry the champion over to new tracks</label>
+            <div class="row"><button id="resetBtn">Start from zero</button><button id="exportBtn">Export brain</button><button id="importBtn">Import brain</button></div>
+            <input id="importFile" type="file" accept=".json,application/json" hidden>
+        </details>
+    </aside>
 
+    <aside id="panelRight" class="panel right train-only" aria-label="Leader's brain">
+        <div class="chart-head"><h2>Live brain</h2><p class="key" id="brainSize"></p></div>
+        <canvas id="brain"></canvas>
+        <div class="why">
+            <p id="whySteer"></p>
+            <p id="whyPedal"></p>
+        </div>
+        <dl class="facts small">
+            <div><dt>Speed</dt><dd id="lSpeed">0</dd></div>
+            <div><dt>Distance</dt><dd id="lDist">0</dd></div>
+            <div><dt id="lExtraLabel">Laps</dt><dd id="lExtra">0</dd></div>
+        </dl>
+    </aside>
 
-    <!-- ════════════════════ App scripts ══════════════════════════════════ -->
-    <script src="src/utils.js"></script>
-    <script src="src/network.js"></script>
-    <script src="src/sensor.js"></script>
-    <script src="src/controls.js"></script>
-    <script src="src/road.js"></script>
-    <script src="src/car.js"></script>
-    <script src="src/visualizer.js"></script>
-    <script src="src/trackEditor.js"></script>
-    <script src="src/main.js"></script>
+    <button id="handleLeft" class="handle left train-only" aria-controls="panelLeft"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2 2 8l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Generation <b id="genTab">1</b></span></button>
+    <button id="handleRight" class="handle right train-only" aria-controls="panelRight"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2 2 8l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Live brain</span></button>
+    <canvas id="trainMap" class="corner-map train-only" role="img" aria-label="Map of the track with every car"></canvas>
 
+    <footer class="transport train-only">
+        <button id="pauseBtn" aria-pressed="false">Pause</button>
+        <div class="seg" role="group" aria-label="Simulation speed">
+            <button data-speed="1" aria-pressed="true">1×</button><button data-speed="2" aria-pressed="false">2×</button><button data-speed="5" aria-pressed="false">5×</button><button data-speed="20" aria-pressed="false">20×</button><button data-speed="max" aria-pressed="false">Max</button>
+        </div>
+        <span id="rate" class="rate"></span>
+        <button id="skipBtn">Next generation</button>
+        <button id="beamBtn" aria-pressed="true">Sensors</button>
+        <button id="mapBtn" aria-pressed="true">Map</button>
+        <button data-camera>Camera: <b>chase</b></button>
+    </footer>
+
+    <!-- ── Race HUD ─────────────────────────────────────────────── -->
+    <section class="race-only hud" aria-label="Race">
+        <div class="place"><strong id="place">1</strong><span id="placeOf"></span></div>
+        <ol id="order" class="order"></ol>
+        <div class="timing"><span id="lapNo"></span><strong id="lapTime">0:00.0</strong><small id="lapBest"></small></div>
+        <canvas id="map"></canvas>
+        <div class="dash">
+            <strong id="kmh">0</strong><span>km/h</span>
+            <div class="nitro"><i id="nitro"></i></div><small id="dashNote"></small>
+        </div>
+        <div id="lights" class="lights" hidden><i></i><i></i><i></i></div>
+        <p id="callout" class="callout" aria-live="polite"></p>
+        <div class="race-btns"><button data-camera>Camera: <b>chase</b></button><button id="racePause">Pause</button></div>
+    </section>
+
+    <!-- ── City ─────────────────────────────────────────────────── -->
+    <aside id="cityLeft" class="panel left city-only" aria-label="Taxi">
+        <p class="purse"><b id="cEarned" title="Your money"></b><span id="cRides"></span><span id="cRating" title="Your average rating"></span></p>
+        <div id="work" class="work" role="group" aria-label="Kind of work">
+            <button data-work="rides" title="Pick people up and take them home">Rides</button><button data-work="explore" title="Drive around freely. Nobody asks for a ride">Explore</button><button data-work="short" title="Show one passenger 5 sights">Short tour</button><button data-work="grand" title="Show one passenger all 16 sights">Grand tour</button>
+        </div>
+        <div class="job">
+            <h2 id="jobTitle"></h2>
+            <p id="jobWhere"></p>
+            <p id="jobWhy" class="job-why"></p>
+            <p class="job-row"><b id="jobDist"></b> <span id="jobExtra"></span></p>
+            <ol id="tourList" class="tour-list" hidden></ol>
+        </div>
+        <div id="boardBox" hidden>
+            <h2 class="sect">Or take one of these</h2>
+            <ul id="board" class="board"></ul>
+        </div>
+    </aside>
+    <aside id="cityRight" class="panel right city-only" aria-label="Autopilot">
+        <div class="tabs" role="tablist">
+            <button role="tab" data-pane="brain" aria-selected="true">Live brain</button>
+            <button role="tab" data-pane="driver" aria-selected="false">Driver</button>
+            <button role="tab" data-pane="school" id="schoolTab" aria-selected="false">School</button>
+        </div>
+        <div id="pane-brain">
+            <p class="key" id="cityBrainSize"></p>
+            <canvas id="cityBrain"></canvas>
+            <div class="why"><p id="cityWhyA"></p><p id="cityWhyB"></p></div>
+        </div>
+        <div id="pane-driver" hidden>
+            <h2>Who drives your taxi</h2>
+            <div id="ages" class="seg ages" role="group" aria-label="Autopilot brain"></div>
+            <p class="note" id="ageNote"></p>
+            <h2 class="sect">Watch a car</h2>
+            <div id="fleet" class="fleet"></div>
+        </div>
+        <div id="pane-school" hidden>
+            <p class="note" id="schoolNow"></p>
+            <canvas id="schoolChart" hidden></canvas>
+            <div class="row"><button id="schoolBtn"></button><button id="schoolBoost">Improve the Graduate</button><button id="schoolReset">Start over</button></div>
+            <p class="note" id="trafficNote"></p>
+        </div>
+    </aside>
+    <button id="handleCityLeft" class="handle left city-only" aria-controls="cityLeft"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2 2 8l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Taxi</span></button>
+    <button id="handleCityRight" class="handle right city-only" aria-controls="cityRight"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2 2 8l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Autopilot</span></button>
+    <canvas id="cityMap" class="corner-map city-only" role="img" aria-label="Map of the streets around you" title="Click for the big map (M)"></canvas>
+    <p id="lightAlert" class="light-alert city-only" hidden><i></i><span id="lightText"></span></p>
+    <p id="cityCall" class="callout city-only" aria-live="polite"></p>
+    <footer class="transport city-only city-bar">
+        <p id="citySpeedBox" class="speed"><b id="citySpeed">0</b> km/h</p>
+        <div class="group" role="group" aria-label="Driving">
+            <button id="autoBtn" aria-pressed="true">Autopilot</button>
+            <button id="footBtn" aria-pressed="false" title="Leave the taxi and walk around (E)">Get out</button>
+            <button data-camera title="Change the camera (C)">Camera: <b>chase</b></button>
+        </div>
+        <div class="group" role="group" aria-label="Things to open">
+            <button id="bigMapBtn" title="The whole city, with names (M)">Map</button>
+            <button id="shopBtn" title="Spend your money on paint, flames, snow and more (G)">Garage</button>
+            <button id="albumBtn" title="Your photos of the sights (B)">Photos <small id="albumCount"></small></button>
+            <button id="radioBtn" aria-expanded="false" aria-controls="radio" title="Music (J)">Music</button>
+        </div>
+        <div class="group" role="group" aria-label="Game">
+            <button id="menuBtn" aria-expanded="false" aria-controls="cityMenu" title="Traffic lights, car vision and the corner map">Options</button>
+            <button id="cityPause" aria-pressed="false" title="Pause (P)">Pause</button>
+        </div>
+    </footer>
+
+    <section id="cityMenu" class="city-only" aria-label="Options" hidden>
+        <h2>Traffic lights</h2>
+        <div id="lightsSeg" class="seg thirds" role="group" aria-label="Traffic lights">
+            <button data-lights="all" title="Lights at every junction">Everywhere</button><button data-lights="few" title="Lights at the busiest junctions only. Cars take turns at the rest">A few</button><button data-lights="off" title="No lights at all. Cars take turns at every junction">Off</button>
+        </div>
+        <h2>Show</h2>
+        <div class="row"><button id="visionBtn" aria-pressed="true" title="Outlines around what the car has noticed (V)">Car vision</button><button id="cityMapBtn" aria-pressed="true" title="The small map in the corner">Corner map</button></div>
+        <h2>Watch</h2>
+        <div class="row"><button id="watchBtn" title="Follow another taxi (F)">Next robotaxi</button></div>
+    </section>
+
+    <section id="receipt" class="city-only" role="status">
+        <button id="receiptOk" aria-label="Close">×</button>
+        <h2 id="receiptTitle"></h2>
+        <p id="receiptWho"></p>
+        <p id="receiptSum"></p>
+        <p id="receiptStars" role="img"></p>
+        <ul id="receiptRows"></ul>
+        <p id="receiptNote"></p>
+    </section>
+
+    <section id="radio" class="city-only" aria-label="Music" hidden>
+        <div id="stations" class="stations" role="group" aria-label="Stations"></div>
+        <form id="radioFind" class="row"><input id="radioQuery" type="text" autocomplete="off" aria-label="Search for a song, or paste a Spotify or YouTube link" placeholder="Search, or paste a Spotify or YouTube link"><button>Go</button></form>
+        <div id="radioPlayer">
+            <p class="song"><b id="radioNow" aria-live="polite"></b><span id="radioBy"></span></p>
+            <div class="row"><button id="radioPrev">Back</button><button id="radioPlay" class="go">Play</button><button id="radioNext">Next</button><input id="radioVol" type="range" min="0" max="1" step="0.02" aria-label="Music volume"></div>
+        </div>
+        <div id="spotify"></div>
+        <div id="sampleNote" class="note" hidden>
+            <p>Spotify is only sending short samples, cut from the middle of each song. It does this when this browser is not logged in to Spotify Premium. Being logged in to the Spotify app does not count.</p>
+            <div class="row"><a class="btn" href="https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F" target="_blank" rel="noopener noreferrer">Log in to Spotify</a><button id="spotifyAgain">I have logged in, reload</button></div>
+            <p>Still samples? Allow third-party cookies for this page. Without Premium, the stations above play whole songs, and so do YouTube playlist links once the game is on a website.</p>
+        </div>
+        <label class="own">Play my own files<input id="radioFiles" type="file" accept="audio/*" multiple></label>
+    </section>
+
+    <!-- ── Title ────────────────────────────────────────────────── -->
+    <section id="title" aria-label="Start">
+        <h1>Neuro<b>Racer</b></h1>
+        <p>The cars behind this text are learning to drive right now. Nobody is telling them how.</p>
+        <div class="starts">
+            <button data-start="train"><b>Train</b><span>Watch driving evolve</span></button>
+            <button data-start="race"><b>Race</b><span>Take on the brains yourself</span></button>
+            <button data-start="city"><b>City</b><span>Taxis, traffic and a driving school</span></button>
+        </div>
+        <p class="hint">Press any key to carry on where you left off</p>
+    </section>
+
+    <!-- ── Dialogs ──────────────────────────────────────────────── -->
+    <dialog id="trackDlg">
+        <h2>Choose a track</h2>
+        <div id="trackGrid" class="track-grid"></div>
+        <div class="row end"><button id="randomBtn">Random track</button><button data-close>Close</button></div>
+    </dialog>
+
+    <dialog id="drawDlg">
+        <h2>Draw your own track</h2>
+        <p class="note" id="drawMsg">Press, drag one big loop, and let go. It closes itself.</p>
+        <canvas id="drawPad"></canvas>
+        <div class="row end"><label class="name">Name <input id="drawName" maxlength="28" autocomplete="off"></label><button id="drawClear">Clear</button><button data-close>Cancel</button><button id="drawUse" class="go" disabled>Use this track</button></div>
+    </dialog>
+
+    <dialog id="raceDlg">
+        <h2>Race the machines</h2>
+        <p class="note">Rivals are real snapshots from one evolution run: Rookie, Pro and Ace are the same brains at different ages. They drive the same car as you.</p>
+        <fieldset><legend>Field</legend><div class="seg wrap" id="field">
+            <button type="button" data-v="rookie">Rookies</button><button type="button" data-v="mixed">Mixed</button><button type="button" data-v="ace">Aces</button><button type="button" data-v="duel">Just my AI</button>
+        </div></fieldset>
+        <fieldset id="lapsField"><legend>Laps</legend><div class="seg wrap" id="laps"><button type="button" data-v="1">1</button><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button></div></fieldset>
+        <p class="note" id="myAi"></p>
+        <p class="keys"><kbd>W A S D</kbd> or arrows to drive, <kbd>Space</kbd> handbrake, <kbd>Shift</kbd> nitro (grab the blue canisters to refill), <kbd>R</kbd> reset, <kbd>C</kbd> camera. Gamepads work too.</p>
+        <div class="row end"><button id="raceBack">Back to training</button><button id="raceGo" class="go">Start race</button></div>
+    </dialog>
+
+    <dialog id="shopDlg">
+        <div class="shop-head"><h2>Garage</h2><p>You have <b id="shopCash"></b></p></div>
+        <p class="note">Rides and tours earn money. Everything here is for looks and stays yours, saved in this browser.</p>
+        <div id="shopList"></div>
+        <div class="row end"><button data-close class="go">Back to the city</button></div>
+    </dialog>
+
+    <dialog id="awardsDlg">
+        <div class="shop-head"><h2>Achievements</h2><p id="awardsSum"></p></div>
+        <div id="awardsSeg" class="seg" role="group" aria-label="Which ones to show"><button data-show="all">All</button><button data-show="open">Still to win</button><button data-show="won">Won</button></div>
+        <div id="awardsList"></div>
+        <div class="row end"><button data-close class="go">Close</button></div>
+    </dialog>
+
+    <dialog id="mapDlg">
+        <div class="shop-head"><h2>City map</h2><select id="mapPick" aria-label="Choose a sight"><option value="">Choose a sight</option></select></div>
+        <canvas id="bigMap" role="img" aria-label="Map of the whole city with names"></canvas>
+        <div class="map-foot"><p><b id="mapName"></b><span id="mapAbout"></span></p><button id="mapGo" class="go" disabled>Take me there</button><button data-close>Close</button></div>
+    </dialog>
+
+    <dialog id="albumDlg">
+        <div class="shop-head"><h2>Picture book</h2><p id="albumSum"></p></div>
+        <p class="note">Stop the taxi at a sight, or walk up to it, and its photo goes in here. The first photo of each place pays.</p>
+        <ul id="albumPages"></ul>
+        <button id="albumBig" hidden></button>
+        <div class="row end"><button data-close class="go">Close the book</button></div>
+    </dialog>
+
+    <dialog id="resultDlg">
+        <h2 id="resultTitle"></h2>
+        <table class="result"><tbody id="resultRows"></tbody></table>
+        <p class="note" id="resultNote"></p>
+        <div class="row end"><button id="resTrain">Back to training</button><button id="resSetup">Change setup</button><button id="resAgain" class="go">Race again</button></div>
+    </dialog>
+
+    <dialog id="pauseDlg">
+        <h2>Paused</h2>
+        <div class="row end"><button id="pQuit">Quit race</button><button id="pRestart">Restart</button><button id="pResume" class="go">Resume</button></div>
+    </dialog>
+
+    <dialog id="helpDlg">
+        <h2>What you are looking at</h2>
+        <p>A crowd of cars starts with random brains and mostly crashes. The ones that get furthest have children with small changes. Repeat, and driving appears. Nobody ever tells them how.</p>
+        <p>The solid car is the current leader; the translucent ones are the rest of its generation, coloured by species. Beams are its only eyesight. They turn <b class="hot">orange</b> when they are driving the decision being made right now, and end in a red dot when they touch another car.</p>
+        <p class="keys"><kbd>Space</kbd> pause <kbd>C</kbd> camera <kbd>B</kbd> sensors <kbd>N</kbd> next generation <kbd>M</kbd> map <kbd>[</kbd> <kbd>]</kbd> left and right panel <kbd>H</kbd> hide everything</p>
+        <p>On the map, the ringed dot is the leader, coloured dots are cars still driving, and faint red dots are crashes. A red cluster marks the corner they are stuck on.</p>
+        <p>Want other corners? <b>+ Make a track</b> at the top lets you draw your own. Rename or delete it in the track list.</p>
+        <p>In the <b>City</b>, the ribbon on the road is the planned route and turns red as the brain brakes. Boxes outline what the car has noticed; the bright one is what it is reacting to.</p>
+        <p>Choose <b>Rides</b>, <b>Short tour</b> (5 sights) or <b>Grand tour</b> (all 16) in the taxi panel. On a tour, your passenger gets out at each sight. Wait close by until they wave and say they are ready. Diamonds on the map mark the sights.</p>
+        <p>Press <kbd>M</kbd> for the big map with every name on it. Click a diamond there to drive to it. In town, boards before junctions point the way. Traffic lights, car vision and the corner map are under <b>Options</b>. The driving school is in the <b>Autopilot</b> panel on the right.</p>
+        <p><b>Explore</b> switches off the requests, so you can drive wherever you like. Stop the taxi and press <kbd>E</kbd> to get out and walk: <kbd>W A S D</kbd> to move, <kbd>Shift</kbd> to run. Drag with the mouse to look around, at a sight, on foot or from the car, and scroll to come closer.</p>
+        <p>East of the town, four bridges cross the river. The Harbour Bridge opens for a tall ship every few minutes. Wait at the gate until it has passed. The bridge leads to a tunnel and then up the mountain, to a hill station where people want rides too. The Summit Viewpoint up there shows the whole city. Keep an eye on the water: some things in it pay a reward the first time you see them.</p>
+        <p>Every sight you stop at goes into your <b>Picture book</b>, and the first photo of each place pays. Press <kbd>B</kbd> to open it. <b>Awards</b> at the top lists all achievements, for all three modes. Trees are solid and so are street lamps, though lamps break: a crew then closes the road for about 20 seconds to mend it.</p>
+        <p>While your taxi is empty, other people nearby ask for a ride too. Click one, or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>, to take that one instead. Streets sometimes close for the police, roadworks or a burst pipe, and your route changes to go around them. Spend what you earn in the <b>Garage</b>.</p>
+        <p class="keys"><kbd>T</kbd> autopilot <kbd>E</kbd> get out or in <kbd>Space</kbd> handbrake <kbd>V</kbd> car vision <kbd>F</kbd> next car <kbd>R</kbd> back to the road <kbd>P</kbd> pause <kbd>M</kbd> big map <kbd>G</kbd> garage <kbd>B</kbd> picture book <kbd>J</kbd> music <kbd>N</kbd> next song</p>
+        <label>Graphics <select id="quality"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low</option></select></label>
+        <div class="row end"><button data-close class="go">Got it</button></div>
+    </dialog>
+
+    <div id="tip" hidden></div>
+    <div id="toast" role="status"></div>
+    <div id="award" role="status"></div>
+    <div id="flash"></div>
+
+    <script src="vendor/three.bundle.js"></script>
+    <script src="src/core/kernel.js"></script>
+    <script src="src/core/math.js"></script>
+    <script src="src/core/track.js"></script>
+    <script src="src/core/vehicle.js"></script>
+    <script src="src/core/traffic.js"></script>
+    <script src="src/core/neat.js"></script>
+    <script src="src/core/pilot.js"></script>
+    <script src="src/core/trainer.js"></script>
+    <script src="src/core/race.js"></script>
+    <script src="src/core/city.js"></script>
+    <script src="src/core/outskirts.js"></script>
+    <script src="src/core/citysim.js"></script>
+    <script src="src/core/citylife.js"></script>
+    <script src="src/core/drawbridge.js"></script>
+    <script src="src/core/crew.js"></script>
+    <script src="src/core/onfoot.js"></script>
+    <script src="src/core/crash.js"></script>
+    <script src="src/core/casualty.js"></script>
+    <script src="src/core/cityschool.js"></script>
+    <script src="src/core/worker.js"></script>
+    <script src="src/data/brains.js"></script>
+    <script src="src/data/citybrains.js"></script>
+    <script src="src/view/cars.js"></script>
+    <script src="src/view/environment.js"></script>
+    <script src="src/view/landscape.js"></script>
+    <script src="src/view/view.js"></script>
+    <script src="src/view/landmarks.js"></script>
+    <script src="src/view/river.js"></script>
+    <script src="src/view/lumen.js"></script>
+    <script src="src/view/mountain.js"></script>
+    <script src="src/view/drawbridge.js"></script>
+    <script src="src/view/barriers.js"></script>
+    <script src="src/view/footprint.js"></script>
+    <script src="src/view/repair.js"></script>
+    <script src="src/view/rescue.js"></script>
+    <script src="src/view/pictures.js"></script>
+    <script src="src/view/signposts.js"></script>
+    <script src="src/view/farlights.js"></script>
+    <script src="src/view/cityscape.js"></script>
+    <script src="src/view/cosmetics.js"></script>
+    <script src="src/view/sightseeing.js"></script>
+    <script src="src/view/cityview.js"></script>
+    <script src="src/ui/charts.js"></script>
+    <script src="src/ui/brainview.js"></script>
+    <script src="src/ui/tracks.js"></script>
+    <script src="src/ui/audio.js"></script>
+    <script src="src/ui/radio.js"></script>
+    <script src="src/ui/honours.js"></script>
+    <script src="src/ui/vault.js"></script>
+    <script src="src/ui/awards.js"></script>
+    <script src="src/ui/shop.js"></script>
+    <script src="src/ui/citymap.js"></script>
+    <script src="src/ui/citymode.js"></script>
+    <script src="src/app.js"></script>
 </body>
 
 </html>

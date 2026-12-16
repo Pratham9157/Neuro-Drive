@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeuroRacer — Self-Driving AI</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         LEFT SIDEBAR GROUP
+         sidebar-group is a flex-row; the sidebar collapses to
+         width:0 while the tab (18 px strip) always stays visible.
+    ══════════════════════════════════════════════════════════════════ -->
+    <div class="sidebar-group" id="leftGroup">
+
+        <aside id="leftSidebar" class="sidebar sidebar-left">
+            <div class="sidebar-inner">
+
+                <!-- ── Brand header ───────────────────────────────── -->
+                <div class="s-header">
+                    <div class="brand"><span>Neuro</span>Racer</div>
+                    <div id="roadType" class="mode-badge">Straight Road</div>
+                </div>
+
+                <!-- ════════ AI HUD ════════════════════════════════ -->
+                <div id="aiHUD">
+
+                    <!-- Live stats: 4-cell grid -->
+                    <div class="s-section">
+                        <div class="s-label">Live Stats</div>
+                        <div class="stat-row">
+                            <div class="stat-cell">
+                                <div class="stat-val amber" id="genNum">1</div>
+                                <div class="stat-key">Gen</div>
+                            </div>
+                            <div class="stat-cell">
+                                <div class="stat-val" id="carsAlive">200/200</div>
+                                <div class="stat-key">Alive</div>
+                            </div>
+                            <div class="stat-cell">
+                                <div class="stat-val green" id="currentBestScore">0</div>
+                                <div class="stat-key">Best</div>
+                            </div>
+                            <div class="stat-cell">
+                                <div class="stat-val gold" id="allTimeBestScoreEl">0</div>
+                                <div class="stat-key" id="recordLabel">Record</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Track progress -->
+                    <div class="s-section">
+                        <div class="s-label-row">
+                            <span class="s-label" style="margin-bottom:0">Track Progress</span>
+                            <span class="pct-label" id="progressPct">0%</span>
+                        </div>
+                        <div class="prog-track">
+                            <div class="prog-fill" id="progressBar" style="width:0%"></div>
+                        </div>
+                    </div>
+
+                    <!-- Top-5 leaderboard -->
+                    <div class="s-section">
+                        <div class="s-label">Top 5 This Gen</div>
+                        <ol class="ldr-list" id="scoreList">
+                            <li><span class="ldr-rank r1">#1</span><span id="score0">—</span></li>
+                            <li><span class="ldr-rank r2">#2</span><span id="score1">—</span></li>
+                            <li><span class="ldr-rank r3">#3</span><span id="score2">—</span></li>
+                            <li><span class="ldr-rank">#4</span><span id="score3">—</span></li>
+                            <li><span class="ldr-rank">#5</span><span id="score4">—</span></li>
+                        </ol>
+                    </div>
+
+                    <!-- Action buttons -->
+                    <div class="s-section">
+                        <div class="btn-grid2">
+                            <button id="saveBtn" class="btn btn-gold">💾 Save Brain</button>
+                            <button id="loadBrainBtn" class="btn btn-teal">🧠 Load Brain</button>
+                            <button id="discardBtn" class="btn btn-danger">🗑 Discard Brain</button>
+                            <button id="resetScoreBtn" class="btn btn-danger">🔄 Reset Scores</button>
+                        </div>
+                        <div class="btn-stack">
+                            <button id="nextGenBtn" class="btn btn-blue">⏭ Next Generation</button>
+                            <button id="startGen1Btn" class="btn btn-outline">🔄 Restart Gen 1</button>
+                            <button class="pauseBtn btn btn-pause">⏸ Pause</button>
+                            <button id="editTrackBtn" class="btn btn-purple">🗺 Edit Track</button>
+                            <button id="driveBtn" class="btn btn-teal">🎮 Drive Manually</button>
+                            <button id="toggleNetBtn" class="btn btn-outline">👁 Hide Network</button>
+                        </div>
+                    </div>
+
+                </div><!-- /aiHUD -->
+
+                <!-- ════════ PLAYER HUD ═════════════════════════════ -->
+                <div id="playerHUD" style="display:none">
+
+                    <div class="s-section">
+                        <div class="s-label">Player Stats</div>
+                        <div class="stat-row">
+                            <div class="stat-cell">
+                                <div class="stat-val green" id="playerTimer">0.0s</div>
+                                <div class="stat-key">Time</div>
+                            </div>
+                            <div class="stat-cell">
+                                <div class="stat-val red" id="playerCrashes">0</div>
+                                <div class="stat-key">Crashes</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="s-section">
+                        <div class="s-label">Top 10 Leaderboard</div>
+                        <ol class="ldr-list" id="playerLeaderboard">
+                            <li class="ldr-empty">No scores yet</li>
+                        </ol>
+                    </div>
+
+                    <div class="s-section">
+                        <button class="pauseBtn btn btn-pause btn-full">⏸ Pause</button>
+                        <button id="aiModeBtn" class="btn btn-blue btn-full">🤖 Back to AI</button>
+                        <button id="editTrackBtn2" class="btn btn-purple btn-full" onclick="trackEditor.show()">🗺
+                            Change Track</button>
+                    </div>
+
+                </div><!-- /playerHUD -->
+
+                <div class="s-footer">Best brain auto-saved on record · ESC closes editor</div>
+
+            </div><!-- /sidebar-inner -->
+        </aside>
+
+        <!-- Pull tab — always visible on the right edge of the left group -->
+        <button class="sidebar-tab left-tab" id="leftTab" onclick="toggleSidebar('left')" title="Toggle controls">
+            <span class="tab-arrow">&#8249;</span>
+            <span class="tab-label">Menu</span>
+        </button>
+
+    </div><!-- /leftGroup -->
+
+
+    <!-- ══════════════════════════════════════════════════════════════
+         CENTRE — Car canvas (flex:1, auto-fills remaining space)
+    ══════════════════════════════════════════════════════════════════ -->
+    <div id="carPane">
+        <canvas id="carCanvas"></canvas>
+    </div>
+
+
+    <!-- ══════════════════════════════════════════════════════════════
+         RIGHT SIDEBAR GROUP
+         Tab is first in DOM → sits on LEFT edge of the group.
+    ══════════════════════════════════════════════════════════════════ -->
+    <div class="sidebar-group" id="rightGroup">
+
+        <!-- Pull tab — always visible on the left edge of the right group -->
+        <button class="sidebar-tab right-tab" id="rightTab" onclick="toggleSidebar('right')" title="Toggle network">
+            <span class="tab-arrow">&#8250;</span>
+            <span class="tab-label">Net</span>
+        </button>
+
+        <aside id="rightSidebar" class="sidebar sidebar-right">
+            <div class="sidebar-inner net-inner">
+                <div class="net-header">NEURAL NETWORK</div>
+                <canvas id="networkCanvas"></canvas>
+            </div>
+        </aside>
+
+    </div><!-- /rightGroup -->
+
+
+    <!-- ════════════════════ Toast ════════════════════════════════════════ -->
+    <div id="toast"></div>
+
+    <!-- ════════════════════ Finish overlay (player/custom mode) ══════════ -->
+    <div id="finishOverlay" class="finish-overlay">
+        <div class="finish-card">
+            <div class="finish-trophy">🏁</div>
+            <div class="finish-title">Track Complete!</div>
+            <div class="finish-time" id="finishTimeDisplay"></div>
+            <div class="finish-btns">
+                <button class="btn btn-gold btn-full" onclick="finishRestartSameMap()">🔄 Race Again</button>
+                <button class="btn btn-purple btn-full" onclick="finishOpenEditor()">🗺 Try Different Track</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ════════════════════ Sidebar toggle ══════════════════════════════ -->
+    <script>
+        function toggleSidebar(side) {
+            const sidebar = document.getElementById(side + 'Sidebar');
+            const tab = document.getElementById(side + 'Tab');
+            const isNowCollapsed = sidebar.classList.toggle('collapsed');
+            const arrow = tab.querySelector('.tab-arrow');
+            if (arrow) {
+                arrow.innerHTML = (side === 'left')
+                    ? (isNowCollapsed ? '&#8250;' : '&#8249;')
+                    : (isNowCollapsed ? '&#8249;' : '&#8250;');
+            }
+        }
+    </script>
+
+
+    <!-- ════════════════════ App scripts ══════════════════════════════════ -->
+    <script src="src/utils.js"></script>
+    <script src="src/network.js"></script>
+    <script src="src/sensor.js"></script>
+    <script src="src/controls.js"></script>
+    <script src="src/road.js"></script>
+    <script src="src/car.js"></script>
+    <script src="src/visualizer.js"></script>
+    <script src="src/trackEditor.js"></script>
+    <script src="src/main.js"></script>
+
+</body>
+
+</html>
