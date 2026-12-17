@@ -19,7 +19,7 @@
         const thing = v.who && `a ${v.who.pace ? "person crossing" : v.who.type === 2 ? "truck" : "car"} ${v.gap < 2 ? "right in front" : Math.round(v.gap) + " m ahead"}`;
         const stop = { "red light": "the light is red", "amber light": "the light is changing", "junction is full": "the junction ahead is full", "giving way": "it is another car's turn", arriving: "this is the stop", drawbridge: "the bridge is open", roadworks: "a crew is mending a street lamp" }[v.why];
         const steer = Math.abs(s) < 0.08 ? ["Holding its lane", ""] : [`Steering ${s < 0 ? "left" : "right"}`, top(e.steer, Math.sign(s)) === "lane offset" ? "to get back to the middle of the lane" : "to follow the route"];
-        if (c.wreck) return [["Crashed", ""], ["Waiting", "for the crane to put it right"]];
+        if (c.wreck) return [["Crashed", ""], ["Help", "is on the way"]];
         if (d.helped > 0) return [["Safety driver", "is steering for a moment"], ["", "because the brain stalled here twice"]];
         if (d.gazing) return [["Stopped", ""], ["Looking", "at something in the river"]];
         if (d.hold > 0) return [["Parked", ""], ["Waiting", d.job && d.job.state === "visit" ? "while the passenger looks around" : "while the passenger gets " + (d.job && d.job.state === "ride" ? "out" : "in")]];
@@ -55,6 +55,7 @@
             if (g && g !== s.genome) Object.assign(this.school, { score: null, tests: [] });   // saved before the harder driving test
             this.crashes = []; this.sentAt = 0;
             $("autoBtn").onclick = () => this.setAuto(!this.me.auto);
+            $("helpSeg").querySelectorAll("button").forEach(b => { b.onclick = () => this.setHelp(b.dataset.help === "on"); });
             $("visionBtn").onclick = () => { this.settings.vision = !this.settings.vision; this.save(); pressed($("visionBtn"), this.settings.vision); };
             $("watchBtn").onclick = () => this.watch((this.sim.drivers.indexOf(this.focus) + 1) % this.sim.drivers.length);
             $("footBtn").onclick = () => this.walk();
@@ -98,13 +99,18 @@
             }
             this.teachCity(); this.showTour(); this.radio.enter();
             this.sim.grip = this.settings.rain ? 0.72 : 1;
-            this.view.enterCity(this.sim); this.sim.footprint = (x, y) => this.view.print.at(x, y); if (!this.sim.posts) this.sim.setPosts(...this.view.cityscape.posts()); this.dress(); this.setLights(this.settings.lights); this.debt = 0; this.watch(0); this.pause(false); this.showSchool(); this.showCareer();
+            this.view.enterCity(this.sim); this.sim.footprint = (x, y) => this.view.print.at(x, y); if (!this.sim.posts) this.sim.setPosts(...this.view.cityscape.posts()); this.dress(); this.setLights(this.settings.lights); this.setHelp(this.settings.help !== false); this.debt = 0; this.watch(0); this.pause(false); this.showSchool(); this.showCareer();
             if (this.vault.restored && !this.told) { this.told = true; this.toast("Your saved money had been changed outside the game, so the last real amount is back."); }
             if (this.me.auto) this.callout("Autopilot is driving. Steer any time to take over.", 4200);
         }
         leave() { this.receipt(null); this.view.passing = null; $("cityMenu").hidden = true; this.radio.leave(); this.hour = null; this.clock(this.settings.hour); this.sim.stepIn(true); this.endGaze(); this.view.leaveCity(); this.sound.tunnel(false); this.sound.update(null); this.sound.ambience(0); this.sound.emergency(0, 0); }
 
         dress() { if (this.view.flair) this.view.flair.wear(this.vault.book.on); }
+        /** Do cranes, ambulances and fire engines come after a crash? */
+        setHelp(on) {
+            this.settings.help = on; this.save(); this.sim.setHelp(on);
+            $("helpSeg").querySelectorAll("button").forEach(b => pressed(b, (b.dataset.help === "on") === on));
+        }
         /** "all", "few" or "off": how many junctions have traffic lights. */
         setLights(mode) {
             const city = this.sim.city, change = city.lights !== mode;
@@ -251,7 +257,7 @@
                 // Full throttle is far too much for a street, so the pedals are softer here than on the track.
                 if (w) Object.assign(me.input, { steer: 0, throttle: 0, handbrake: true });
                 else if (!me.auto) Object.assign(me.input, { steer: input.steer, throttle: input.throttle * (input.throttle > 0 ? 0.6 : 0.75), handbrake: input.handbrake });
-                this.debt += dt;
+                this.debt += dt; sim.watched = this.focus.car;
                 while (this.debt >= NR.DT) { if (sim.tick % 60 === 0) this.remember(); sim.step(); this.debt -= NR.DT; }
                 for (const e of sim.events.splice(0)) this.event(e);
             }
@@ -269,8 +275,9 @@
         /** Alarms and sirens, as loud as they are near. */
         emergencies() {
             const { sim } = this, me = sim.walker && this.focus === this.me ? sim.walker : this.focus.car, near = (o, far) => NR.clamp(1 - Math.hypot(o.x - me.x, o.y - me.y) / far, 0, 1); let alarm = 0, siren = 0;
-            if (!this.paused) { for (const c of sim.wrecks) if (c.alarm > 0) alarm = Math.max(alarm, near(c, 80)); for (const q of sim.rescues) if (q.kind === "ambulance" && q.phase !== "work") siren = Math.max(siren, near(q.car, 170) ** 1.5); }
+            if (!this.paused) { for (const c of sim.wrecks) if (c.alarm > 0) alarm = Math.max(alarm, near(c, 80)); for (const q of sim.rescues) if (q.kind !== "crane" && /coming|leave/.test(q.phase) && sim.help) siren = Math.max(siren, near(q.car, 170) ** 1.5); }
             this.sound.emergency(alarm, siren);
+            if (!this.paused) for (const c of sim.wrecks) if (c.wreck.heat > 0) this.sound.fire(near(c, 60) * c.wreck.heat, 1 / 60);
         }
 
         /** Keep the last few seconds of every self-driving taxi, one snapshot a second, in case the next thing that happens is a crash. */
@@ -299,20 +306,20 @@
                 this.view.sparks(e.x, e.y, Math.min(20, 3 + Math.round(e.force * 2))); this.sound.crash(e.force, near);
                 if (d === this.focus) this.view.shake = Math.max(this.view.shake, Math.min(0.9, e.force * 0.06));
                 if (mine) { if (this.trip) this.trip.bumps++; if (e.kind === "tree") this.vault.note("trees"); }
-                fault(1, "a bump", e.kind === "lamp" ? "Street lamp down. A crew is coming" : e.kind === "tree" ? "That tree is not moving" : e.kind === "sign" ? "You hit a road sign" : "Bump");
+                fault(1, "a bump", e.kind === "lamp" ? "Street lamp down" : e.kind === "tree" ? "That tree is not moving" : e.kind === "sign" ? "You hit a road sign" : "Bump");
             }
             if (e.type === "thud") { this.sound.crash(e.force, near); this.view.sparks(e.x, e.y, Math.min(12, Math.round(e.force)), 0.3); }
-            if (e.type === "crane" && near > 0.15) { this.callout(e.over ? "That car is not on its wheels. The crane is coming" : "That car is stuck. The crane is coming", 3200); if (!this.craned) { this.craned = true; this.toast("Leave the crew a little room to work."); } }
+            if (e.type === "help" && near > 0.1 && this.sim.time - (this.helpAt ?? -99) > 45) { this.helpAt = this.sim.time; this.callout("Help is on the way", 2600); }
+            if (e.type === "blaze") { this.sound.thump(1, near); this.sound.burst && this.sound.ctx && this.sound.on && near > 0.05 && this.sound.burst("lowpass", 420, 0.7, 0.9 * near, 0.9); }
+            if (e.type === "respawn" && d === this.focus) this.view.snap = true;
             if (e.type === "hoist" && near > 0.1) for (const t of [0, 1, 2, 3]) setTimeout(() => this.sound.beep(880, 0.2, 0.06 * near), t * 420);
-            if (e.type === "righted" && near > 0.35) { this.callout("Back on its wheels", 2200); this.sound.chime([523, 784]); }
             if (e.type === "siren" && mine) this.toast("You are in the way of the rescue truck. Move your taxi a little.");
             if (e.type === "struck") {
                 this.sound.thump(1, near); this.sound.crash(2.5, near); this.sound.shout(near); if (mine) { if (this.trip) this.trip.bumps++; this.view.shake = Math.max(this.view.shake, 0.4); }
-                fault(4, "hit someone", "You hit someone!"); if (mine) this.toast("An ambulance is on its way. Slow down where people walk.");
+                fault(4, "hit someone", "You hit someone!");
             }
             if (e.type === "flop") this.sound.thump(0.6, near);
             if (e.type === "gasp") this.shout(e, near, HELP);
-            if (e.type === "saved" && near > 0.1) this.callout("They will be fine. The ambulance is taking them to hospital", 3600);
             if (e.type === "lamp") { this.sound.clang(near); if (mine) this.vault.note("lamps"); }
             if (e.type === "makeway" && mine) this.toast("Move your taxi a little, so the crew can get to the lamp.");
             if (e.type === "works" && near > 0.1) for (const t of [0, 1, 2]) setTimeout(() => this.sound.beep(880, 0.2, 0.06 * near), t * 420);

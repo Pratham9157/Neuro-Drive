@@ -122,7 +122,7 @@ NR.define(function (NR) {
 
     class CitySim {
         constructor({ city, seed = 1, cars = 85, people = 150, grip = 1, school = false, jumpy = false }) {
-            Object.assign(this, { city, grip, school, jumpy, net: null, feel: new Float64Array(NR.CITY_INPUTS.length), time: 0, tick: 0, rand: NR.rng(seed), events: [], drivers: [], cars: [], people: [], movers: [], player: null, near: [], honked: 0, claims: new Map(), closures: [], riders: [], shut: new Set(), walls: [], hazards: false, hazardAt: 25, walker: null, footprint: null, draw: null, posts: null, lamps: null, crews: [], real: false, loose: [], wrecks: [], rescues: [], fallen: [], stains: [] });
+            Object.assign(this, { city, grip, school, jumpy, net: null, feel: new Float64Array(NR.CITY_INPUTS.length), time: 0, tick: 0, rand: NR.rng(seed), events: [], drivers: [], cars: [], people: [], movers: [], player: null, near: [], honked: 0, claims: new Map(), closures: [], riders: [], shut: new Set(), walls: [], hazards: false, hazardAt: 25, walker: null, footprint: null, draw: null, posts: null, lamps: null, crews: [], real: false, help: true, watched: null, loose: [], wrecks: [], rescues: [], fallen: [], stains: [] });
             this.draw = this.startBridge();
             for (let i = 0; i < cars; i++) {
                 const roll = this.rand(), type = roll < 0.62 ? 0 : roll < 0.94 ? 1 : 2;
@@ -304,6 +304,7 @@ NR.define(function (NR) {
         stepPerson(p) {
             if (p.hurt) return this.stepHurt(p);
             if (p.watch) return this.stepWatch(p);
+            if (p.detour) return this.stepDetour(p);
             const dt = NR.DT, go = p.go;
             p.px = p.x; p.py = p.y; p.vf = (p.angry > 0 || p.gaze > this.time) && !p.road ? 0 : p.pace;   // stands there shaking a fist
             if (p.angry > 0) p.angry -= dt;
@@ -318,6 +319,13 @@ NR.define(function (NR) {
                     p.stall = p.blocked ? p.stall + dt : Math.max(0, p.stall - dt);
                     if (p.blocked && p.stall < 2.5) p.vf = 0;
                 }
+                // In the live city nobody walks through a car: they go round it, or wait.
+                if (this.real && p.vf && (this.tick + p.id) % 4 === 0) {
+                    const x = p.x + Math.cos(p.a) * 0.7, y = p.y + Math.sin(p.a) * 0.7, list = p.road || go.arm >= 0 ? this.movers : this.wrecks.concat(this.drivers.map(d => d.car));
+                    p.held = list.some(o => Math.abs(o.x - x) < 7 && Math.abs(o.y - y) < 7 && Math.abs(o.vf) < 1.5 && this.city.over(o, x, y, 0.3));
+                    if (p.held && this.time - (p.tried || -9) > 1) { p.tried = this.time; if (this.walkRound(p)) return this.stepDetour(p); }
+                }
+                if (this.real && p.held) p.vf = 0;
                 p.t += p.vf * dt / p.len;
                 if (p.t >= 1) { p.from = { n: p.n, q: p.q }; p.n = go.n; p.q = go.q; this.nextWalk(p); }
             }

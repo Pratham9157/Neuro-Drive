@@ -1,12 +1,11 @@
 /**
- * What comes after a crash: the crane truck lifting a car back onto its
- * wheels, and the ambulance with its medics and stretcher. crash.js and
- * casualty.js say where everything is and how far the work has got; this only
+ * What comes after a crash: crane trucks, ambulances with their medics and
+ * stretchers, fire engines with their crews. emergency.js and casualty.js say where everything is and how far the work has got; this only
  * draws it.
  */
 (function () {
     const T = THREE, PI = Math.PI, clamp = NR.clamp, ease = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-    const WHITE = 0xf3f4f1, RED = 0xd3202b, LIME = 0xc6e03a, DARK = 0x15191c, GLASS = 0x0f161b, STEEL = 0xaeb6ba, MEN = 10;
+    const WHITE = 0xf3f4f1, RED = 0xd3202b, LIME = 0xc6e03a, DARK = 0x15191c, GLASS = 0x0f161b, STEEL = 0xaeb6ba, CREW = { crane: [0, 9], ambulance: [9, 15], engine: [15, 24] }, MEN = 24;
     const REST = new T.Vector3(4, 3.25, 0), tip = new T.Vector3(), over = new T.Vector3(), door = new T.Vector3();
     const solid = NR.lazy(() => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1 })), shine = NR.lazy(() => new T.MeshBasicMaterial({ vertexColors: true }));
     const build = (k, into = new T.Group()) => { for (const [list, mat] of [[k.solid, solid], [k.shine, shine]]) if (list.length) { const m = new T.Mesh(T.mergeGeometries(list), mat()); m.castShadow = mat === solid; into.add(m); } return into; };
@@ -27,30 +26,40 @@
         g.legs = build((() => { const q = new NR.Kit(); for (const x of [-0.75, 0.75]) for (const z of [-0.24, 0.24]) { q.box(0.05, 1, 0.05, STEEL, x, 0, z); } return q; })()); g.bed.add(g.legs);
         return g;
     }
+    function engine() {
+        const k = new NR.Kit(), g = new T.Group(), FIRE = 0xc81e1c, TRIM = 0xf2d21a;
+        k.box(8.4, 0.35, 2.2, DARK, 0, 0.6, 0); k.box(2.2, 2, 2.4, FIRE, 3, 0.85, 0); k.box(5.6, 1.95, 2.4, FIRE, -1.2, 0.85, 0); k.box(2.22, 0.2, 2.42, WHITE, 3, 2.75, 0);
+        k.box(0.06, 0.95, 2.1, GLASS, 4.11, 1.75, 0); for (const z of [-1.21, 1.21]) { k.box(1.5, 0.75, 0.03, GLASS, 3.1, 1.85, z); k.box(7.9, 0.2, 0.03, TRIM, -0.1, 1.25, z); for (let i = 0; i < 4; i++) k.box(1.2, 1, 0.03, 0x9aa2a6, -3.3 + i * 1.36, 1.6, z); }
+        for (const z of [-0.36, 0.36]) k.box(6.2, 0.09, 0.07, STEEL, -0.9, 3.05, z); for (let i = 0; i < 12; i++) k.box(0.06, 0.06, 0.72, STEEL, -3.9 + i * 0.54, 3.05, 0); k.box(0.3, 0.2, 1, DARK, 1.6, 2.85, 0); k.box(0.3, 0.2, 1, DARK, -3.4, 2.85, 0);   // the ladder
+        for (const x of [2.8, -2.4]) for (const z of [-0.98, 0.98]) { k.put(new T.CylinderGeometry(0.5, 0.5, 0.34, 18).rotateX(PI / 2), 0x111315, x, 0.5, z); k.put(new T.CylinderGeometry(0.24, 0.24, 0.36, 12).rotateX(PI / 2), STEEL, x, 0.5, z); }
+        k.put(new T.TorusGeometry(0.34, 0.1, 8, 18), 0xd8c9a0, -4.1, 1.75, 0, { ry: PI / 2 }); k.box(0.14, 0.25, 2.3, WHITE, 4.15, 0.55, 0); for (const z of [-0.85, 0.85]) { k.box(0.06, 0.22, 0.4, 0xfff2d0, 4.14, 1.05, z, { glow: 1 }); k.box(0.06, 0.4, 0.16, 0xff2a18, -4.03, 1, z * 1.25, { glow: 1 }); }
+        build(k, g); g.lights = [[3.2, 3.02, -0.7], [3.2, 3.02, 0.7], [-3.9, 2.9, -1], [-3.9, 2.9, 1]].map(([x, y, z], i) => { const m = new T.Mesh(new T.BoxGeometry(0.4, 0.22, i < 2 ? 0.7 : 0.3), new T.MeshBasicMaterial()); m.position.set(x, y, z); g.add(m); return m; });
+        return g;
+    }
     function cones() { const k = new NR.Kit(); for (const [x, z] of [[-6, -1.2], [-7.4, -0.5], [-8.8, 0.3], [-6, 1.2]]) { k.box(0.42, 0.05, 0.42, 0xd8541a, x, 0, z); k.cyl(0.04, 0.17, 0.62, 0xe0581c, x, 0.05, z, { n: 10 }); k.cyl(0.085, 0.115, 0.13, WHITE, x, 0.3, z, { n: 10 }); } return build(k); }
 
     NR.Rescues = class extends T.Group {
         constructor(view, scape) {
-            super(); this.view = view; this.scape = scape; this.live = new Map(); this.spare = { crane: [], ambulance: [] }; this.pools = [];
-            const men = this.men = new NR.People(MEN); men.brolly.visible = false; this.add(men);   // the first six belong to the cranes, the rest to the ambulances
-            for (let i = 0; i < MEN; i++) for (const [part, c] of Object.entries(i < 6 ? { shirt: [1, 0.28, 0.02], pants: [0.03, 0.05, 0.1], hair: [0.95, 0.7, 0.05] } : { shirt: [0.05, 0.42, 0.22], pants: [0.04, 0.2, 0.12], hair: [0.05, 0.04, 0.03] })) men.paint(i, part, c);
+            super(); this.view = view; this.scape = scape; this.live = new Map(); this.spare = { crane: [], ambulance: [], engine: [] }; this.blaze = new NR.Blaze(view); this.add(this.blaze); this.pools = [];
+            const men = this.men = new NR.People(MEN); men.brolly.visible = false; this.add(men);
+            for (let i = 0; i < MEN; i++) for (const [part, c] of Object.entries(i >= CREW.engine[0] ? { shirt: [0.42, 0.27, 0.06], pants: [0.2, 0.14, 0.05], hair: [0.75, 0.05, 0.03] } : i < CREW.crane[1] ? { shirt: [1, 0.28, 0.02], pants: [0.03, 0.05, 0.1], hair: [0.95, 0.7, 0.05] } : { shirt: [0.05, 0.42, 0.22], pants: [0.04, 0.2, 0.12], hair: [0.05, 0.04, 0.03] })) men.paint(i, part, c);
             this.blot = NR.canvasTex(128, 128, (g, w) => { const r = NR.rng(5); g.fillStyle = "#fff"; for (let i = 0; i < 16; i++) { const a = r() * 6.3, d = r() * 26; g.beginPath(); g.arc(w / 2 + Math.cos(a) * d, w / 2 + Math.sin(a) * d, 10 + r() * 17, 0, 7); g.fill(); } for (let i = 0; i < 7; i++) { const a = r() * 6.3, d = 42 + r() * 15; g.beginPath(); g.arc(w / 2 + Math.cos(a) * d, w / 2 + Math.sin(a) * d, 2 + r() * 3, 0, 7); g.fill(); } });
         }
         height(x, y) { const c = this.scape.city; return (c.ground ? c.ground(x, y) : 0) + (c.onPath(x, y) ? 0.14 : 0); }
 
         update(sim, k, dt, time) {
-            const used = [0, 6]; this.cars = sim.movers;
+            const used = { crane: CREW.crane[0], ambulance: CREW.ambulance[0], engine: CREW.engine[0] }; this.sim = sim;
             for (const q of sim.rescues) {
-                let g = this.live.get(q); if (!g) { g = this.spare[q.kind].pop() || (q.kind === "crane" ? NR.craneTruck() : ambulance()); g.swing = 0; this.live.set(q, g); this.add(g); if (!g.cones) { g.cones = cones(); g.cones.visible = false; } this.add(g.cones); if (g.bed) this.add(g.bed); }
+                let g = this.live.get(q); if (!g) { g = this.spare[q.kind].pop() || (q.kind === "crane" ? NR.craneTruck(true) : q.kind === "engine" ? engine() : ambulance()); g.swing = 0; this.live.set(q, g); this.add(g); if (!g.cones) { g.cones = cones(); g.cones.visible = false; } this.add(g.cones); if (g.bed) this.add(g.bed); }
                 const t = q.car, x = NR.lerp(t.px, t.x, k), y = NR.lerp(t.py, t.y, k), a = NR.lerpAngle(t.pa, t.a, k), L = this.view.lift(x, y, a), work = q.phase === "work";
                 g.position.set(x, L.h, y); g.rotation.order = "YZX"; g.rotation.set(0, -a, L.p); g.updateMatrixWorld();
                 g.cones.visible = work; if (work) { g.cones.position.copy(g.position); g.cones.rotation.copy(g.rotation); }
-                if (q.kind === "crane") this.crane(q, g, work ? q.t : 99, k, dt, time, used); else this.ambulance(q, g, work, k, dt, time, used);
+                if (q.kind === "crane") this.crane(q, g, work ? q.t : 99, k, dt, time, used); else if (q.kind === "engine") { this.flash(g, time); this.staff(q, k, time, used); } else this.ambulance(q, g, work, k, dt, time, used);
             }
             for (const [q, g] of this.live) if (!sim.rescues.includes(q)) { this.remove(g, g.cones); if (g.bed) this.remove(g.bed); this.spare[q.kind].push(g); this.live.delete(q); }
-            for (let i = used[0]; i < 6; i++) this.men.put(i, 0, 0, 0, 0, 0, -9); for (let i = used[1]; i < MEN; i++) this.men.put(i, 0, 0, 0, 0, 0, -9);
+            for (const [kind, [, end]] of Object.entries(CREW)) for (let i = used[kind]; i < end; i++) this.men.put(i, 0, 0, 0, 0, 0, -9);
             this.men.visible = sim.rescues.length > 0; this.men.finish(MEN); this.stains(sim);
-            for (const c of sim.wrecks) this.fumes(c, dt);
+            for (const c of sim.wrecks) this.fumes(c, dt); this.blaze.update(sim, k, dt, time, (x, y) => this.height(x, y));
         }
         /** Smoke, sparks and rubber from a car that is sliding or lying on its roof. */
         fumes(c, dt) {
@@ -59,40 +68,44 @@
             if (v < 1 && wrong && Math.random() < dt * 3.5) me.puff(c.x + Math.cos(c.a) * 1.5, 0.9, c.y + Math.sin(c.a) * 1.5, 0.3, 1.1, 0.2, 0.7);
         }
 
-        /** Is a car standing on this spot? */
-        full(x, y, but) { return this.cars.some(o => o !== but && Math.abs(o.x - x) < 6 && Math.abs(o.y - y) < 6 && NR.boxHit({ x, y, a: 0 }, o, 0.6, 0.6, o.length, o.width)); }
         crane(q, g, t, k, dt, time, used) {
             const H = NR.CRANE, c = q.at, w = c.wreck, W = g.matrixWorld;
             g.beacons.forEach((m, i) => m.material.color.setRGB(...((time * 2.2 + i * 0.5) % 1 < 0.45 ? [2.2, 0.9, 0.05] : [0.2, 0.09, 0.02])));
-            tip.copy(REST); let drop = 0.35;
+            tip.copy(REST); let drop = 0.35, slack = false;
             if (t < H.done && q.phase === "work") {
                 const out = ease(0.6, H.on - 1, t) * (1 - ease(H.off, H.done, t)), x = NR.lerp(c.px, c.x, k), y = NR.lerp(c.py, c.y, k), z = w ? NR.lerp(w.pz, w.z, k) + NR.carRise(c, w.roll) : 0, top = NR.carMiddle(c) * 2 + 0.1;
                 g.worldToLocal(over.set(x, this.height(x, y) + z + top + 2.6, y));
-                tip.lerpVectors(REST, over, out); tip.y += Math.sin(out * PI) * 1.5; drop = NR.lerp(0.35, 2.6, ease(H.on - 1.2, H.on - 0.1, t) * (1 - ease(H.off - 0.8, H.off, t)));
+                slack = g.within(over, NR.ARM); tip.lerpVectors(REST, over, out); tip.y += Math.sin(out * PI) * 1.5; drop = NR.lerp(0.35, 2.6, ease(H.on - 1.2, H.on - 0.1, t) * (1 - ease(H.off - 0.8, H.off, t)));
                 if (t > H.down && t < H.off && dt > 0 && Math.random() < 0.25) this.view.sparks(x, y, 1, 0.3);
             }
-            g.reach(tip, drop);
-            if (q.phase !== "work" || used[0] > 3) return;
+            if (slack && t > H.on - 0.2 && t < H.on + 1) g.reach(tip, drop, g.worldToLocal(over.set(c.x, this.height(c.x, c.y) + 1, c.y))); else g.reach(tip, drop);
+            if (q.phase !== "work" || used.crane + 3 > CREW.crane[1]) return; const sim = this.sim; if (g.job !== c) { g.job = c; g.walks = []; }
             // Out of the cab, each to a corner of the car, and back in when it stands again.
             const T0 = q.car, f = q.from || c, at = Math.atan2(f.y - T0.y, f.x - T0.x), away = Math.hypot(f.x - T0.x, f.y - T0.y), spots = [[away - 2.6, 1.9], [away + 0.4, -3], [-5, 1.7]];
             spots.forEach(([u, s], i) => {
                 door.set(1.6, 0, i % 2 ? -1.6 : 1.6).applyMatrix4(W); const base = i === 2 ? T0.a : at, tx = T0.x + Math.cos(base) * u - Math.sin(base) * s, ty = T0.y + Math.sin(base) * u + Math.cos(base) * s;
-                if (this.full(tx, ty, c)) return;
-                const m = Math.hypot(tx - door.x, ty - door.z), go = clamp((t - 0.4 - i * 0.4) * 2.6 / m, 0, 1), back = clamp((t - H.off + 0.9 - i * 0.2) * 4.6 / m, 0, 1), r = go * (1 - back), moving = go > 0 && go < 1 || back > 0 && back < 1; if (r <= 0) return;
-                const x = NR.lerp(door.x, tx, r), y = NR.lerp(door.z, ty, r), way = Math.atan2(ty - door.z, tx - door.x) + (back > 0 ? PI : 0), face = i === 2 ? T0.a + PI : Math.atan2(c.y - y, c.x - x), hook = t > H.on - 1 && t < H.on + 0.4 && i < 2;
-                this.men.put(used[0]++, x, y, moving ? way : face, moving ? r * m : time * 4 + i, moving ? 1 : hook ? -5 : i === 2 ? -1 : t < H.down ? -2 : 0, this.height(x, y));
+                const path = g.walks[i] = g.walks[i] || sim.trail(sim.footpath([door.x, door.z], [tx, ty])), m = path.len || 0.01, go = clamp((t - 0.4 - i * 0.4) * 2.6 / m, 0, 1), back = clamp((t - H.off + 0.9 - i * 0.2) * 4.6 / m, 0, 1), r = go * (1 - back), moving = go > 0 && go < 1 || back > 0 && back < 1; if (r <= 0) return;
+                const spot = path.at(r * m), x = spot.x, y = spot.y, way = spot.a + (back > 0 ? PI : 0), face = i === 2 ? T0.a + PI : Math.atan2(c.y - y, c.x - x), hook = t > H.on - 1 && t < H.on + 0.4 && i < 2;
+                this.men.put(used.crane++, x, y, moving ? way : face, moving ? r * m : time * 4 + i, moving ? 1 : hook ? -5 : i === 2 ? -1 : t < H.down ? -2 : 0, this.height(x, y));
             });
         }
 
-        ambulance(q, g, work, k, dt, time, used) {
+        /** Blue and red lights. */
+        flash(g, time) {
             const on = time * 2.6 % 1; g.lights.forEach((m, i) => { const a = (on + (i % 2) * 0.5) % 1 < 0.28 || (on + (i % 2) * 0.5) % 1 > 0.36 && (on + (i % 2) * 0.5) % 1 < 0.48; m.material.color.setRGB(...(i % 2 ? a ? [0.2, 0.5, 7] : [0.01, 0.03, 0.25] : a ? [7, 0.15, 0.15] : [0.25, 0.01, 0.01])); });
+        }
+        ambulance(q, g, work, k, dt, time, used) {
+            this.flash(g, time);
             g.swing = clamp(g.swing + (work ? dt : -dt) * 1.6, 0, 1); g.doors.forEach(d => { d.rotation.y = -d.side * ease(0, 1, g.swing) * 1.95; });
             const B = q.bed, show = work && !!B; g.bed.visible = show; if (!show) return;
             const x = NR.lerp(B.px, B.x, k), y = NR.lerp(B.py, B.y, k), h = NR.lerp(B.ph, B.h, k); g.bed.position.set(x, this.height(x, y) + h, y); g.bed.rotation.y = -NR.lerpAngle(B.pa, B.a, k); g.legs.scale.y = Math.max(0.02, h); g.legs.position.y = -h;
+            this.staff(q, k, time, used);
+        }
+        staff(q, k, time, used) {
             for (const o of q.staff) {
-                if (used[1] >= MEN) break;
-                const u = NR.lerp(o.px, o.x, k), v = NR.lerp(o.py, o.y, k), kneel = o.pose === "kneel", hold = o.pose === "carry";
-                this.men.put(used[1]++, u, v, o.a, kneel ? time * 7 + o.x : o.walk, o.vf ? hold ? 2 : 1 : kneel ? -4 : hold ? -5 : 0, this.height(u, v) - (kneel ? 0.66 : 0));
+                if (used[q.kind] >= CREW[q.kind][1] || o.in) break;
+                const u = NR.lerp(o.px, o.x, k), v = NR.lerp(o.py, o.y, k), kneel = o.pose === "kneel", hold = o.pose === "carry", hose = o.pose === "hose";
+                this.men.put(used[q.kind]++, u, v, o.a, kneel ? time * 7 + o.x : o.walk, o.vf ? hold ? 2 : 1 : kneel ? -4 : hose ? -6 : hold ? -5 : 0, this.height(u, v) - (kneel ? 0.4 : 0));
             }
         }
 

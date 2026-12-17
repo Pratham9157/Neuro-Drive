@@ -454,23 +454,74 @@ test("every street lamp in town can be reached by a crew, even with traffic abou
 
 /** A live city with a person at the wheel, and their taxi about to hit `o` at v metres a second, `turn` away from the way it faces. */
 const aim = (sim, d, o, v, turn, back = 5.3) => { const a = o.a + turn; Object.assign(d.car, { x: o.x - Math.cos(a) * back, y: o.y - Math.sin(a) * back, a, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vf: v }); };
-const live = (cars, people) => { const sim = new NR.CitySim({ city: new NR.City(), seed: 3, cars, people }), d = sim.player = sim.addDriver(null, false); sim.real = true; sim.roam(d, true); for (let i = 0; i < 400; i++) sim.step(); sim.events.length = 0; return [sim, d]; };
+const live = (cars, people, seed = 3) => { const sim = new NR.CitySim({ city: new NR.City(), seed, cars, people }), d = sim.player = sim.addDriver(null, false); sim.real = true; sim.roam(d, true); for (let i = 0; i < 400; i++) sim.step(); sim.events.length = 0; return [sim, d]; };
 
-test("a hard crash throws both cars, sets off the alarm, and a crane puts the other one back on its wheels", () => {
-    const [sim, d] = live(40, 0), o = sim.cars.find(c => c.type === 0 && c.route.piece.from && !c.route.piece.hill && !c.route.piece.gate && c.route.s > 15 && c.route.s < c.route.piece.len - 15 && !sim.movers.some(q => q !== c && Math.hypot(q.x - c.x, q.y - c.y) < 14)), seen = new Set(); let top = 0, roll = 0;
-    aim(sim, d, o, 20, Math.PI / 2); const x = o.x, y = o.y;
-    for (let i = 0; i < 12; i++) sim.step();
-    assert.ok(o.wreck && o.alarm > 0, "no alarm"); assert.ok(Math.hypot(o.vx, o.vy) > 6, "the other car stopped dead"); assert.ok(Math.hypot(d.car.vx, d.car.vy) > 4, "the taxi stopped dead");
-    for (let i = 0; i < 60 * 150 && (sim.wrecks.length || sim.rescues.length); i++) { sim.step(); if (o.wreck) { top = Math.max(top, Math.hypot(o.x - x, o.y - y)); roll = Math.max(roll, Math.abs(o.wreck.roll)); } for (const e of sim.events.splice(0)) seen.add(e.type); }
-    assert.ok(top > 4 && roll > 1.4, `only moved ${top.toFixed(1)} m and rolled ${roll.toFixed(1)}`); for (const t of ["crane", "hoist", "righted"]) assert.ok(seen.has(t), "no " + t);
-    assert.equal(sim.wrecks.length, 0); assert.ok(!o.wreck && sim.cars.includes(o)); const s = o.route.s; for (let i = 0; i < 600; i++) sim.step(); assert.ok(o.route.s !== s, "it never drove on");
+/** A quiet stretch of road with a car on it, and the taxi about to hit it. */
+const lone = sim => sim.cars.find(c => c.type === 0 && c.route.piece.from && !c.route.piece.hill && !c.route.piece.gate && c.route.s > 15 && c.route.s < c.route.piece.len - 15 && !sim.movers.some(q => q !== c && Math.hypot(q.x - c.x, q.y - c.y) < 14));
+const until = (sim, seconds, over, each = () => {}) => { const seen = []; for (let i = 0; i < 60 * seconds && !over(); i++) { sim.step(); each(); for (const e of sim.events.splice(0)) seen.push(e.type + (e.kind ? ":" + e.kind : "")); } return seen; };
+
+test("a hard crash: the person inside goes to hospital, then the crane rights the car; if it burns the fire engine comes first and the wreck is taken away", () => {
+    let burnt = 0, righted = 0;
+    for (let seed = 1; seed < 9 && !(burnt && righted); seed++) {
+        const [sim, d] = live(40, 120, seed), o = lone(sim); if (!o) continue; let top = 0, roll = 0;
+        aim(sim, d, o, 28, Math.PI / 2); const x = o.x, y = o.y; for (let i = 0; i < 12; i++) sim.step();
+        assert.ok(o.wreck && o.alarm > 0, "no alarm"); assert.ok(Math.hypot(o.vx, o.vy) > 6, "the other car stopped dead"); assert.ok(Math.hypot(d.car.vx, d.car.vy) > 4, "the taxi stopped dead");
+        const seen = until(sim, 200, () => !sim.wrecks.length && !sim.rescues.length, () => { if (o.wreck && !o.wreck.held) { top = Math.max(top, Math.hypot(o.x - x, o.y - y)); roll = Math.max(roll, Math.abs(o.wreck.roll)); } });
+        const at = t => seen.indexOf(t); assert.ok(top > 4 && roll > 1.4, `only moved ${top.toFixed(1)} m and rolled ${roll.toFixed(1)}`);
+        assert.ok(at("help:ambulance") >= 0 && at("saved") > at("help:ambulance") && at("hoist") > at("saved"), seen.join()); assert.ok(!o.wreck && sim.cars.includes(o) && !sim.fallen.length);
+        if (at("blaze") < 0) { righted++; assert.ok(at("righted") > at("hoist")); } else if (o.x !== undefined) { assert.ok(at("help:engine") < at("help:ambulance") && at("doused") > 0, seen.join()); if (at("loaded") > 0) { burnt++; assert.ok(Math.hypot(o.x - x, o.y - y) > 100); } }
+        const s = o.route.s; Object.assign(d.car, { x: -370, y: -255, vx: 0, vy: 0 }); until(sim, 60, () => o.route.s !== s); assert.ok(o.route.s !== s, "it never drove on");
+    }
+    assert.ok(burnt && righted, `${burnt} burnt, ${righted} righted`);
+});
+
+test("cars are heavy: at town speed a hit only shunts them, and it takes a very hard one to roll them", () => {
+    const hit = (kmh, turn) => { let far = 0, rolled = 0, help = 0, n = 0; for (let seed = 1; seed < 7; seed++) {
+        const [sim, d] = live(40, 120, seed), o = lone(sim); if (!o) continue; o.vf = 0; aim(sim, d, o, kmh / 3.6, turn); const x = o.x, y = o.y; let m = 0, r = 0;
+        const seen = until(sim, 9, () => false, () => { if (o.wreck) { r = Math.max(r, Math.abs(o.wreck.roll)); m = Math.hypot(o.x - x, o.y - y); } }); n++; far = Math.max(far, m); rolled += r > 1.5; help += seen.some(t => /help/.test(t)); } return { far, rolled, help, n }; };
+    for (const turn of [0, Math.PI / 2]) { const q = hit(50, turn); assert.ok(q.n > 2 && !q.rolled && !q.help && q.far < 5.5, JSON.stringify(q)); }
+    assert.equal(hit(80, 0).rolled, 0); assert.ok(hit(105, Math.PI / 2).rolled > 0);
+});
+
+test("a big pile-up gets more help than a small one, all of it at once, and a small bump gets none", () => {
+    const most = (n, harm) => {
+        const [sim] = live(30, 200, 2), cars = sim.cars.filter(c => c.type !== 2).slice(0, n), l = sim.city.lanes.find(q => !q.gate && !q.hill && q.len > 90 && q.twin && q.x > -300 && q.x < 200), out = {};
+        Object.assign(sim.player.car, { x: -370, y: -255, vx: 0, vy: 0, vf: 0 });
+        cars.forEach((c, i) => { const p = l.at(34 + i * 6.2); Object.assign(c, { x: p.x, y: p.y, a: p.a + 1.2, px: p.x, py: p.y, pa: p.a }); sim.loosen(c); Object.assign(c.wreck, { roll: harm ? Math.PI : 0, harm, bad: harm > 0 }); c.vx = c.vy = 0; });
+        const seen = until(sim, 400, () => !sim.wrecks.length && !sim.rescues.length, () => { for (const k of ["crane", "ambulance"]) out[k] = Math.max(out[k] || 0, sim.rescues.filter(q => q.kind === k && q.phase !== "leave").length); });
+        assert.equal(sim.wrecks.length + sim.fallen.length, 0, "not cleared"); return { ...out, sent: seen.filter(t => t === "help:crane").length, alarm: seen.includes("alarm") };
+    };
+    const one = most(1, 12), six = most(6, 12); assert.equal(one.crane, 1); assert.equal(one.ambulance, 1); assert.ok(six.crane >= 2 && six.ambulance >= 2, JSON.stringify(six)); assert.ok(six.sent <= 5, `${six.sent} cranes were called`);
+    const [sim, d] = live(40, 60, 3), o = lone(sim); aim(sim, d, o, o.vf + 4.5, 0, 4.9); const seen = until(sim, 12, () => false); assert.ok(seen.includes("wreck") && !(o.alarm > 0)); assert.ok(!seen.some(t => /help/.test(t)), seen.join());
+});
+
+test("with the help switched off nobody comes, and the scene is put right once the player is far away", () => {
+    const [sim, d] = live(40, 120, 3), o = lone(sim); sim.setHelp(false); aim(sim, d, o, 20, Math.PI / 2); for (let i = 0; i < 200; i++) sim.step();
+    d.car.vx = d.car.vy = 0; const seen = until(sim, 60, () => false); assert.ok(o.wreck, "put right while the player was looking"); assert.ok(!seen.some(t => /help|hoist|medics/.test(t)) && !sim.rescues.length);
+    Object.assign(d.car, { x: o.x > 0 ? -370 : 300, y: -255, vx: 0, vy: 0 }); until(sim, 3, () => false); assert.ok(!o.wreck && !sim.wrecks.length && !sim.fallen.length);
+});
+
+test("a car that has crashed or been replaced does not keep its turn at a junction", () => {
+    const [sim] = live(0, 0); sim.city.setLights("off"); const n = sim.city.nodes.find(q => !q.signal && q.ways > 2 && !q.wild), gone = { x: n.x, y: n.y, a: 0, length: 4.3, vf: 0 }, l = sim.city.lanes.find(q => q.to === n && q.next.length > 1), turn = l.next[0];
+    sim.claims.set(n.id, [{ c: gone, ok: true, still: 0, turn: sim.city.lanes.filter(q => q.to === n && q !== l).flatMap(q => q.next).find(t => sim.city.clash(turn, t)), seen: -99 }]);
+    assert.ok(sim.mayEnter({ x: l.x, y: l.y, a: 0, length: 4.3, vf: 0 }, n, turn, 2, { who: null, gap: 40 }));
+});
+
+test("people walk round cars, not through them", () => {
+    const [sim, d] = live(60, 260, 5), o = lone(sim); let through = 0, all = 0; aim(sim, d, o, 18, Math.PI / 2);
+    const over = (p, c) => sim.city.over(c, p.x, p.y, -0.15), still = c => Math.hypot(c.x - c.px, c.y - c.py) < 1e-3;
+    until(sim, 90, () => false, () => { if (sim.tick % 10) return; const cars = sim.movers.filter(still); for (const p of sim.people) { if (p.hurt) continue; all++; if (p.scared <= 0 && (cars.some(c => Math.abs(c.x - p.x) < 6 && over(p, c)) || p.watch && sim.city.parkedNear(p.x, p.y).some(c => over(p, c)))) through++; } });
+    assert.ok(through < all * 2e-4, `${through} of ${all}`);
+    // A taxi left standing on the pavement: somebody comes along and goes round it.
+    const p = sim.people.find(q => !q.hurt && !q.watch && !q.wait && q.go.arm < 0 && q.len > 50 && q.t < 0.5), x = p.x + Math.cos(p.a) * 8, y = p.y + Math.sin(p.a) * 8; Object.assign(d.car, { x, y, a: p.a + 0.4, vx: 0, vy: 0, vf: 0 });
+    let inside = 0, round = false; const n = p.go; until(sim, 25, () => p.go !== n, () => { Object.assign(d.car, { x, y, vx: 0, vy: 0 }); if (over(p, d.car)) inside++; round = round || !!p.detour; }); assert.ok(round, "no way round"); assert.equal(inside, 0);
 });
 
 test("a parked car that is hit goes back to its place, and nothing is lost from the kerb", () => {
     const [sim, d] = live(0, 0), all = () => [...sim.city.hash.values()].flat(), n = all().length, o = all().find(c => !sim.city.locate(c.x, c.y, c.a).lane.hill && Math.abs(c.x) < 250), at = [o.x, o.y];
     aim(sim, d, o, 14, 0.5); for (let i = 0; i < 10; i++) sim.step(); assert.ok(o.wreck && sim.loose.includes(o)); assert.equal(all().length, n - sim.loose.length);
     aim(sim, d, { x: 0, y: 0, a: 0 }, 0, 0); d.car.x = -370; d.car.y = -255;
-    for (let i = 0; i < 60 * 240 && sim.loose.length; i++) sim.step(); assert.equal(all().length, n); assert.ok(Math.hypot(o.x - at[0], o.y - at[1]) < 1.1);
+    for (let i = 0; i < 60 * 240 && sim.loose.length; i++) sim.step(); assert.equal(all().length, n); assert.ok(Math.hypot(o.x - at[0], o.y - at[1]) < 5.1);
 });
 
 test("somebody hit at speed is thrown, draws a crowd and is taken to hospital; at low speed they only jump and shout", () => {

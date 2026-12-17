@@ -42,8 +42,8 @@ NR.define(function (NR) {
         mayEnter(c, node, turn, d, seen) {
             let list = this.claims.get(node.id);
             if (!list) this.claims.set(node.id, list = []);
-            for (let i = list.length - 1; i >= 0; i--) {           // forget cars that have left or gone another way
-                const e = list[i], inside = e.ok && Math.hypot(e.c.x - node.x, e.c.y - node.y) < 10 + e.c.length / 2;
+            for (let i = list.length - 1; i >= 0; i--) {           // forget cars that have left, gone another way, crashed or been replaced
+                const e = list[i], inside = e.ok && !e.c.wreck && this.movers.includes(e.c) && Math.hypot(e.c.x - node.x, e.c.y - node.y) < 10 + e.c.length / 2;
                 if (!inside && this.time - e.seen > 0.5) list.splice(i, 1);
             }
             let e = list.find(q => q.c === c);

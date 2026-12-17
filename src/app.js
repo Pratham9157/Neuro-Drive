@@ -9,7 +9,7 @@
         get(k, fallback = null) { try { return JSON.parse(localStorage.getItem("nr3d." + k)) ?? fallback; } catch { return fallback; } },
         set(k, v) { try { localStorage.setItem("nr3d." + k, JSON.stringify(v)); } catch { toast("Could not save. Browser storage is full or blocked."); } }
     };
-    const defaults = { track: "harbour", hour: 19.1, rain: false, sound: true, quality: "auto", population: 150, mutation: 1, transfer: true, field: "mixed", laps: 3, left: true, right: true, map: true, cityLeft: true, cityRight: true, cityMap: true, vision: true, age: "graduate", mode: "train", work: "rides", lights: "few" };
+    const defaults = { track: "harbour", hour: 19.1, rain: false, sound: true, help: true, quality: "auto", population: 150, mutation: 1, transfer: true, field: "mixed", laps: 3, left: true, right: true, map: true, cityLeft: true, cityRight: true, cityMap: true, vision: true, age: "graduate", mode: "train", work: "rides", lights: "few" };
     const settings = { ...defaults };
     {   // saved settings count only if they are the right kind of value, so a damaged save cannot break the page
         const was = store.get("settings", {}), one = { quality: ["auto", "high", "low"], population: [80, 150, 250], field: ["rookie", "mixed", "ace", "duel"], laps: [1, 3, 5], age: ["newborn", "learner", "graduate", "mine"], mode: ["train", "race", "city"], work: ["rides", "short", "grand", "explore"], lights: ["all", "few", "off"] };

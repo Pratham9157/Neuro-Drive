@@ -24,7 +24,7 @@
             add(new T.SphereGeometry(0.125, 10, 8).scale(1, 1.15, 1).translate(0.01, 1.6, 0), 0); add(new T.SphereGeometry(0.135, 10, 6, 0, 6.3, 0, 1.7).translate(-0.02, 1.63, 0), 3);
             add(new T.CylinderGeometry(0.055, 0.06, 0.12, 6).translate(0, 1.48, 0), 0);
             add(new T.CylinderGeometry(0.19, 0.15, 0.62, 8).scale(0.72, 1, 1.12).translate(0, 1.15, 0), 1);
-            for (const s of [-1, 1]) { add(box(0.15, 0.82, 0.14, 0, 0.45, s * 0.09), 2, s, 0.85); add(box(0.24, 0.08, 0.12, 0.04, 0.05, s * 0.09), 3, s, 0.85); add(box(0.1, 0.56, 0.1, 0, 1.14, s * 0.255), 1, -s, 1.4); add(box(0.09, 0.12, 0.09, 0, 0.82, s * 0.255), 0, -s, 1.4); }
+            for (const s of [-1, 1]) { add(new T.BoxGeometry(0.15, 0.82, 0.14, 1, 6, 1).translate(0, 0.45, s * 0.09), 2, s, 0.85); add(box(0.24, 0.08, 0.12, 0.04, 0.05, s * 0.09), 3, s, 0.85); add(box(0.1, 0.56, 0.1, 0, 1.14, s * 0.255), 1, -s, 1.4); add(box(0.09, 0.12, 0.09, 0, 0.82, s * 0.255), 0, -s, 1.4); }
             const geo = T.mergeGeometries(parts), R = NR.rng(77), attr = (name, size, fill) => { const a = new T.InstancedBufferAttribute(new Float32Array(max * size), size); for (let i = 0; i < max; i++) a.array.set(fill(i), i * size); geo.setAttribute(name, a); return a; };
             const col = (h, s, l) => { const c = new T.Color().setHSL(h, s, l); return [c.r, c.g, c.b]; };
             attr("shirt", 3, i => i === max - 1 ? [1, 0.2, 0.02] : col(R(), 0.2 + R() * 0.5, 0.18 + R() * 0.45)); attr("pants", 3, () => col(0.58 + R() * 0.1, R() * 0.35, 0.08 + R() * 0.22));
@@ -33,8 +33,9 @@
             const mat = new T.MeshStandardMaterial({ roughness: 0.85 });
             mat.onBeforeCompile = s => {
                 s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nattribute vec3 bone,shirt,pants,skin,hair; attribute vec2 walk; varying vec3 vCloth;`)
-                    .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>\nfloat sw=bone.y*sin(walk.x*4.4)*clamp(walk.y,0.,1.)*.62; bool arm=bone.z>1.&&bone.y!=0., leg=bone.z<1.&&bone.y!=0.;\n                        if(arm&&(walk.y>1.5||walk.y<-4.5)) sw=.42; else if(walk.y<-3.5&&walk.y>-4.5) sw=leg?-1.42:arm?1.05+sin(walk.x+bone.y)*.18:0.; else if(walk.y<-2.5&&walk.y>-3.5) sw=leg?bone.y*(.2+.45*sin(walk.x*1.3+bone.y)):arm?1.3*sin(walk.x*1.7+bone.y*2.1)-.5:0.;\n                        else if(walk.y<0.&&walk.y>-2.5&&bone.y>0.&&bone.z>1.) sw=walk.y<-1.5?1.62+sin(walk.x)*.05:2.7+sin(walk.x)*.35; float cw=cos(sw),zw=sin(sw); objectNormal.xy=mat2(cw,zw,-zw,cw)*objectNormal.xy;`)
-                    .replace("#include <begin_vertex>", `#include <begin_vertex>\ntransformed.y-=bone.z; transformed.xy=mat2(cw,zw,-zw,cw)*transformed.xy; transformed.y+=bone.z+abs(sin(walk.x*4.4))*.03*clamp(walk.y,0.,1.);
+                    .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>\nfloat sw=bone.y*sin(walk.x*4.4)*clamp(walk.y,0.,1.)*.62; bool arm=bone.z>1.&&bone.y!=0., leg=bone.z<1.&&bone.y!=0.;\n                        if(arm&&(walk.y>1.5||walk.y<-4.5)) sw=walk.y<-5.5?1.25+bone.y*.12:.42; else if(walk.y<-3.5&&walk.y>-4.5) sw=leg?(bone.y>0.?1.5:.06):arm?1.05+sin(walk.x+bone.y)*.18:0.; else if(walk.y<-2.5&&walk.y>-3.5) sw=leg?bone.y*(.2+.45*sin(walk.x*1.3+bone.y)):arm?1.3*sin(walk.x*1.7+bone.y*2.1)-.5:0.;\n                        else if(walk.y<0.&&walk.y>-2.5&&bone.y>0.&&bone.z>1.) sw=walk.y<-1.5?1.62+sin(walk.x)*.05:2.7+sin(walk.x)*.35; float cw=cos(sw),zw=sin(sw); objectNormal.xy=mat2(cw,zw,-zw,cw)*objectNormal.xy;
+                        bool kneel=leg&&walk.y<-3.5&&walk.y>-4.5;`)
+                    .replace("#include <begin_vertex>", `#include <begin_vertex>\nif(kneel){ float q=.45-transformed.y; if(q>0.){ float b=min(1.,q*9.)*1.5; transformed=vec3(transformed.x*cos(b)-q*sin(b),.45-q*cos(b)-transformed.x*sin(b),transformed.z); } }   // one knee down, the other up\n                        transformed.y-=bone.z; transformed.xy=mat2(cw,zw,-zw,cw)*transformed.xy; transformed.y+=bone.z+abs(sin(walk.x*4.4))*.03*clamp(walk.y,0.,1.);
                         vCloth=bone.x<.5?skin:bone.x<1.5?shirt:bone.x<2.5?pants:hair;`);
                 s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec3 vCloth;`).replace("#include <color_fragment>", `#include <color_fragment>\ndiffuseColor.rgb=vCloth;`);
             };
@@ -53,7 +54,7 @@
         lie(n, p, k, ground) {
             const h = p.hurt, x = NR.lerp(p.px, p.x, k), y = NR.lerp(p.py, p.y, k), a = NR.lerpAngle(p.pa, p.a, k), t = NR.lerp(h.ptilt, h.tilt, k), s = Math.sin(t) * 0.9;
             setInstance(this.body, n, x + Math.cos(a) * s, y + Math.sin(a) * s, a, 1, ground(x, y) + NR.lerp(h.pz, h.z, k) - 0.9 * Math.cos(t) + (h.state !== "carried" && this.path && this.path(x, y) ? 0.14 : 0), t); setInstance(this.brolly, n, 0, 0, 0, 0, -9);
-            this.walk.array[n * 2] = h.flail; this.walk.array[n * 2 + 1] = -3;
+            this.walk.array[n * 2] = h.flail; this.walk.array[n * 2 + 1] = h.state === "carried" ? 0 : -3;
         }
         /** extras: passengers, { px, py, a, near, look } and walk when on the move. `look` picks their clothes, so they keep them. idle: people who only stand about. beast: the monster while people can see it, and they all point at it. */
         update(sim, k, rain, extras, idle, time, beast) {
@@ -65,7 +66,7 @@
                 this.walk.array[n * 2] = phase; this.walk.array[n * 2 + 1] = stride; n++;
             };
             for (const p of sim.people) {
-                if (p.hurt) { this.lie(n, p, k, ground); n++; continue; }
+                if (p.hurt) { if (p.hurt.state === "inside") put(0, 0, 0, 0, 0, -9, 0); else { this.lie(n, p, k, ground); n++; } continue; }
                 const x = NR.lerp(p.px ?? p.x, p.x, k), y = NR.lerp(p.py ?? p.y, p.y, k), cross = p.angry > 0 && !p.road && p.scared < 2.6, amazed = beast && p.gaze > sim.time && !p.road && !p.watch;   // shakes a fist at the car
                 if (amazed) { put(x, y, Math.atan2(beast.y - y, beast.x - x), time * 5 + p.id, -2, 0.14); continue; }
                 put(x, y, cross ? Math.atan2(p.at.y - y, p.at.x - x) : p.a, cross ? time * 13 : p.walk + (p.scared > 2.5 ? time * 3 : 0), cross ? -1 : p.vf || p.scared > 2.5 ? 1 : 0, p.road ? 0 : 0.14);
@@ -96,6 +97,7 @@
         return c;
     }
 
+    const SOOT = new T.Color(0x0c0c0d);
     const RIBBON = 70, BOXES = 48, EDGES = [0, 1, 1, 3, 3, 2, 2, 0, 4, 5, 5, 7, 7, 6, 6, 4, 0, 4, 1, 5, 2, 6, 3, 7];
 
     Object.assign(NR.View.prototype, {
@@ -157,15 +159,16 @@
         /** Shows or hides a parked car in its row. A crash takes it out of there, and the crane brings it back. */
         park(c, on) { const i = this.lots.get(c), L = this.lift(c.x, c.y, c.a); for (const p of this.parked.kinds[c.type]) { setInstance(p, i, c.x, c.y, c.a, on ? 1 : 0, on ? L.h : -9, L.p); p.instanceMatrix.needsUpdate = true; } },
         /** How a loose car lies, for drawing. */
-        lying(c, k) { const w = c.wreck, roll = NR.lerp(w.proll, w.roll, k); return { roll, b: NR.carMiddle(c), rise: NR.carRise(c, roll) + NR.lerp(w.pz, w.z, k), flash: !w.held }; },
+        lying(c, k) { const w = c.wreck, roll = NR.lerp(w.proll, w.roll, k); return { roll, b: NR.carMiddle(c), rise: NR.carRise(c, roll) + NR.lerp(w.pz, w.z, k), flash: w.bad && !w.held && !w.burnt, colour: w.char > 0.02 ? (c.ash = c.ash || new T.Color()).copy(c.home ? this.parked.colourOf(c.type, this.lots.get(c)) : this.traffic.colourOf(c.type, this.cabNo.get(c) || 0)).lerp(SOOT, w.char) : null }; },
 
         /** focus: the driver being watched. overlay: show what it sees. */
         drawCity(sim, focus, k, dt, overlay) {
             const time = sim.time + k * NR.DT, cars = sim.loose.length ? sim.cars.concat(sim.loose) : sim.cars, loose = sim.wrecks.length ? new Map() : null, data = new Float32Array(cars.length * 5), n = this.env.lamps > 0.25 ? cars.length : 0;
+            const nth = [0, 0, 0]; this.cabNo = this.cabNo || new Map(); if (loose) for (const c of cars) this.cabNo.set(c, nth[c.type]++);
             cars.forEach((c, i) => {
                 const x = NR.lerp(c.px, c.x, k), y = NR.lerp(c.py, c.y, k), a = NR.lerpAngle(c.pa, c.a, k);
                 data.set([x, y, a, c.type, c.stun > 0 ? (time % 1.6 < 0.8 ? 1 : -1) : c.signal], i * 5);
-                if (c.wreck) { const w = this.lying(c, k); if (c.home) w.colour = this.parked.colourOf(c.type, this.lots.get(c)); loose.set(i, w); }
+                if (c.wreck) { const w = this.lying(c, k); if (c.home && !w.colour) w.colour = this.parked.colourOf(c.type, this.lots.get(c)); loose.set(i, w); }
                 if (n) { const L = this.lift(x, y, a); setInstance(this.beamPool, i, x, y, a, c.home || c.wreck && (c.wreck.z > 0.1 || Math.abs(Math.sin(c.wreck.roll / 2)) > 0.2) ? 0 : 1, L.h, L.p); }
             });
             for (const c of sim.loose) if (!this.away.has(c)) { this.away.add(c); this.park(c, false); }
@@ -181,8 +184,9 @@
             sim.drivers.forEach((d, i) => {
                 const c = d.car, x = NR.lerp(c.px, c.x, k), y = NR.lerp(c.py, c.y, k), a = NR.lerpAngle(c.pa, c.a, k);
                 const L = this.lift(x, y, a), h = L.h, tilt = L.p, cab = this.cabs[i], mates = sim.riders.filter(r => r.d === d);
-                cab.place(x, y, a, c, dt, h, tilt); this.baseH = h; this.tilt = tilt; cab.hazard.visible = !!c.wreck && !c.wreck.held && time % 0.8 < 0.45;
+                cab.place(x, y, a, c, dt, h, tilt); this.baseH = h; this.tilt = tilt; cab.hazard.visible = !!c.wreck && c.wreck.bad && !c.wreck.held && !c.wreck.burnt && time % 0.8 < 0.45;
                 if (c.wreck) { const w = this.lying(c, k); cab.rotation.x = w.roll; cab.updateMatrix(); const e = cab.matrix.elements; cab.position.x -= w.b * e[4]; cab.position.y += w.b + w.rise - w.b * e[5]; cab.position.z -= w.b * e[6]; }
+                const soot = c.wreck ? c.wreck.char : 0; if (soot || cab.soot) { cab.tone = cab.tone || cab.paint.color.clone(); cab.paint.color.copy(cab.tone).lerp(SOOT, soot); cab.paint.clearcoat = 1 - soot; cab.soot = soot; }
                 // The door opens for anyone within reach of it.
                 const by = sim.door(c), open = mates.some(r => !r.gone && Math.hypot(r.x - by.x, r.y - by.y) < 1.5) || d.hold > 0.35 && d.job && d.job.boarding && mates.some(r => r.in);
                 cab.swing = NR.clamp(cab.swing + (open ? 3.2 : -3.2) * dt, 0, 1); cab.door.visible = cab.swing > 0.01; cab.door.rotation.y = cab.swing * 1.15;
@@ -265,7 +269,7 @@
             const c = d.car, sim = d.sim, G = sim.city.ground || (() => 0), near = [];
             const look = (o, l, w, h, y) => { const q = Math.hypot(o.x - c.x, o.y - c.y); if (o !== c && q < 46) near.push([q, o, l, w, h, y + G(o.x, o.y)]); };
             for (const o of sim.movers) look(o, o.length + 0.3, o.width + 0.25, o.type === 2 ? 3.4 : 1.65, 0.1);
-            for (const p of sim.people) look(p, 0.6, 0.75, 1.85, p.road ? 0 : 0.14);
+            for (const p of sim.people) if (!p.hurt || p.hurt.state !== "inside") look(p, 0.6, 0.75, 1.85, p.road ? 0 : 0.14);
             near.sort((a, b) => (b[1] === d.seen.who) - (a[1] === d.seen.who) || a[0] - b[0]);
             const V = new Float32Array(24), n = Math.min(BOXES, near.length), P = this.boxPos.array, C = this.boxCol.array;
             for (let i = 0; i < n; i++) {

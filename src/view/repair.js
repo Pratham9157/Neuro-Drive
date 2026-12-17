@@ -5,7 +5,7 @@
  */
 (function () {
     const T = THREE, UP = new T.Vector3(0, 1, 0), X = new T.Vector3(1, 0, 0), clamp = NR.clamp, ease = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-    const YELLOW = 0xe8a81c, DARK = 0x1b1f22, WHITE = 0xe9e7df, RED = 0xc8321f, GRAB = 6, TURRET = new T.Vector3(-1.7, 2.5, 0), REST = new T.Vector3(4, 3.25, 0);
+    const YELLOW = 0xe8a81c, DARK = 0x1b1f22, WHITE = 0xe9e7df, RED = 0xc8321f, GRAB = 6, REST = new T.Vector3(4, 3.25, 0);
     // When each part of the job happens, in seconds after the road closes.
     const OVER = 4, HOOKED = 5.4, UPRIGHT = 10.6, WELD = [11.4, 15.6], LIT = 16.2, BACK = 17, HOME = 19.2;
     const v = new T.Vector3(), w = new T.Vector3(), q = new T.Quaternion();
@@ -13,11 +13,12 @@
     const solid = NR.lazy(() => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.1 })), shine = NR.lazy(() => new T.MeshBasicMaterial({ vertexColors: true }));
     const build = (k, into = new T.Group()) => { for (const [list, mat] of [[k.solid, solid], [k.shine, shine]]) if (list.length) { const m = new T.Mesh(T.mergeGeometries(list), mat()); m.castShadow = mat === solid; into.add(m); } return into; };
 
-    function truck() {
-        const k = new NR.Kit(), g = new T.Group();
+    /** flat: the crane stands right behind the cab, which leaves the deck free to carry a wreck. */
+    function truck(flat) {
+        const k = new NR.Kit(), g = new T.Group(), TURRET = new T.Vector3(flat ? 1.5 : -1.7, 2.5, 0);
         k.box(8.2, 0.35, 2.3, DARK, 0, 0.7, 0); k.box(1.8, 1.9, 2.4, YELLOW, 3.2, 0.85, 0); k.box(1, 0.8, 2.2, 0x10161b, 3.75, 1.75, 0); k.box(1, 0.75, 2.44, 0x10161b, 3.1, 1.8, 0);
-        k.box(5.6, 0.2, 2.4, 0x4a5054, -1.2, 1.05, 0); for (const z of [-1.15, 1.15]) k.box(3, 0.45, 0.08, YELLOW, 0.6, 1.25, z);
-        k.cyl(0.55, 0.7, 1.2, YELLOW, TURRET.x, 1.25, 0); k.box(1, 0.7, 0.9, YELLOW, TURRET.x - 0.4, 2, 0); k.box(0.7, 0.25, 1.9, 0x8a6a1a, -3.5, 1.25, 0);
+        k.box(5.6, 0.2, 2.4, 0x4a5054, -1.2, 1.05, 0); for (const z of [-1.15, 1.15]) k.box(flat ? 5.2 : 3, flat ? 0.16 : 0.45, 0.08, YELLOW, flat ? -1.4 : 0.6, 1.25, z);
+        k.cyl(0.55, 0.7, 1.2, YELLOW, TURRET.x, 1.25, 0); k.box(flat ? 0.7 : 1, 0.7, 0.9, YELLOW, TURRET.x - (flat ? 0.1 : 0.4), 2, 0); if (!flat) k.box(0.7, 0.25, 1.9, 0x8a6a1a, -3.5, 1.25, 0);
         for (const x of [3, -1.4, -3]) for (const z of [-1, 1]) k.put(new T.CylinderGeometry(0.5, 0.5, 0.36, 16).rotateX(Math.PI / 2), 0x111315, x, 0.5, z);
         for (const z of [-0.85, 0.85]) { k.box(0.06, 0.2, 0.4, 0xfff2d0, 4.12, 1.05, z, { glow: 1 }); k.box(0.06, 0.2, 0.35, 0xff2a18, -4.12, 0.8, z, { glow: 1 }); }
         for (let i = 0; i < 6; i++) k.box(0.05, 0.28, 0.38, i % 2 ? RED : WHITE, -4.13, 1.05, -0.95 + i * 0.38);
@@ -26,11 +27,14 @@
         const arm = (t, color) => { const m = new T.Mesh(new T.BoxGeometry(1, t, t).translate(0.5, 0, 0), new T.MeshStandardMaterial({ color, roughness: 0.6 })); m.castShadow = true; g.add(m); return m; };
         g.outer = arm(0.42, YELLOW); g.inner = arm(0.26, WHITE); g.rope = arm(0.04, DARK); g.hook = new T.Mesh(new T.OctahedronGeometry(0.2), new T.MeshStandardMaterial({ color: RED, roughness: 0.6 })); g.add(g.hook);
         /** Points the crane at a place in the truck's own space, with the rope hanging `drop` metres. */
-        g.reach = (tip, drop) => {
+        g.reach = (tip, drop, hook) => {
             const d = w.copy(tip).sub(TURRET), len = d.length(); q.setFromUnitVectors(X, d.divideScalar(len));
             for (const [m, l] of [[g.outer, Math.min(len, 4.6)], [g.inner, len]]) { m.position.copy(TURRET); m.quaternion.copy(q); m.scale.x = l; }
             g.rope.position.copy(tip); g.rope.quaternion.setFromUnitVectors(X, v.set(0, -1, 0)); g.rope.scale.x = Math.max(0.01, drop); g.hook.position.set(tip.x, tip.y - drop, tip.z);
+            if (hook) { v.copy(hook).sub(tip); g.rope.scale.x = Math.max(0.01, v.length()); g.rope.quaternion.setFromUnitVectors(X, v.normalize()); g.hook.position.copy(hook); }
         };
+        /** Keeps the arm from reaching out further than it is long. */
+        g.within = (tip, most) => { const d = w.copy(tip).sub(TURRET), flat = Math.hypot(d.x, d.z); if (flat > most) { tip.x = TURRET.x + d.x / flat * most; tip.z = TURRET.z + d.z / flat * most; return true; } return false; };
         return g;
     }
 
@@ -64,7 +68,7 @@
             return g;
         }
         update(sim, k, dt, time) {
-            if (!sim.lamps) return;
+            if (!sim.lamps) return; this.sim = sim;
             for (const p of sim.lamps) if (p.down && !this.poles.has(p)) this.poles.set(p, this.pole(p));
             for (const [p, g] of this.poles) {
                 if (!p.down) { g.done(); this.remove(g); this.poles.delete(p); continue; }
@@ -99,13 +103,14 @@
                 e.position.set(ex, E.h, ey); e.rotation.set(0, -P.a, E.p); e.scale.y = Math.max(0.01, ease(0, 1, s.up)); e.lamps.forEach((m, j) => m.material.color.setRGB(...((time * 1.8 + j * 0.5) % 1 < 0.4 ? [2, 0.75, 0.04] : [0.18, 0.08, 0.02])));
             });
             // ── The crew ──  out of the cab, each to a place, and back when the lamp is lit
-            if (!work) return n;
+            if (!work) { s.walks = null; return n; }
+            const sim = this.sim, walk = (i, tx, ty) => { s.walks = s.walks || []; return s.walks[i] = s.walks[i] || sim.trail(sim.footpath([dx, dy], [tx, ty])); };
             const road = -1, ca = Math.cos(p.a), sa = Math.sin(p.a), P = c.back.at(c.mid + 7), door = v.set(1.6, 0, -1.6).applyMatrix4(g.matrixWorld), dx = door.x, dy = door.z, cf = Math.cos(p.fall), sf = Math.sin(p.fall);
             const posts = [[p.x + cf * 4 - sa * road * 1.5, p.y + sf * 4 + ca * road * 1.5, p.x + cf * 3, p.y + sf * 3, -2], [p.x - sa * road * 0.8, p.y + ca * road * 0.8, p.x, p.y, -2], [P.x + Math.sin(P.a) * 2.3, P.y - Math.cos(P.a) * 2.3, P.x + Math.cos(P.a) * 9 + Math.sin(P.a) * 2.3, P.y + Math.sin(P.a) * 9 - Math.cos(P.a) * 2.3, -1]];
             posts.forEach(([tx, ty, fx, fy, pose], i) => {
-                const m = Math.hypot(tx - dx, ty - dy), go = clamp((u - 0.5 - i * 0.5) * 2.3 / m, 0, 1), back = clamp((u - BACK + 0.4 - i * 0.3) * 4.4 / m, 0, 1), f = go * (1 - back), moving = go > 0 && go < 1 || back > 0 && back < 1;
+                const W = walk(i, tx, ty), m = W.len || 0.01, go = clamp((u - 0.5 - i * 0.5) * 2.3 / m, 0, 1), back = clamp((u - BACK + 0.4 - i * 0.3) * 4.4 / m, 0, 1), f = go * (1 - back), moving = go > 0 && go < 1 || back > 0 && back < 1;
                 if (!f) return;
-                const wx = NR.lerp(dx, tx, f), wy = NR.lerp(dy, ty, f), way = Math.atan2(ty - dy, tx - dx) + (back > 0 ? Math.PI : 0), path = this.scape.city.onPath(wx, wy) ? 0.14 : 0;
+                const at = W.at(f * m), wx = at.x, wy = at.y, way = at.a + (back > 0 ? Math.PI : 0), path = this.scape.city.onPath(wx, wy) ? 0.14 : 0;
                 this.men.put(n++, wx, wy, moving ? way : Math.atan2(fy - wy, fx - wx), moving ? f * m : time * 4 + i, moving ? 1 : pose, this.height(wx, wy) + path);
             });
             return n;

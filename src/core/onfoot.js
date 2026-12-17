@@ -66,8 +66,13 @@ NR.define(function (NR) {
         },
         /** Can somebody stand here? `was`: where they stand now, to judge steps and slopes. The page adds `footprint`, which knows the shapes of the sights. */
         walkable(x, y, was) {
-            const c = this.city, B = c.bounds, V = c.river;
+            const c = this.city;
             for (const list of [this.movers, c.parkedNear(x, y, this.near)]) for (const o of list) if (Math.abs(o.x - x) < 8 && Math.abs(o.y - y) < 8 && NR.boxHit({ x, y, a: 0 }, o, 0.4, 0.4, o.length, o.width) && !(was && NR.boxHit({ x: was.x, y: was.y, a: 0 }, o, 0.4, 0.4, o.length, o.width))) return false;
+            return this.solidGround(x, y, was);
+        },
+        /** The same, cars aside. */
+        solidGround(x, y, was) {
+            const c = this.city, B = c.bounds, V = c.river;
             for (const b of this.walls.concat(this.draw ? this.draw.walls : [])) if (Math.abs(x - b.x) < b.w / 2 + 0.3 && Math.abs(y - b.y) < b.h / 2 + 0.3) return false;
             for (const p of this.postsNear(x, y)) { const r = p.size / 2 + 0.25; if (Math.hypot(p.x - x, p.y - y) < r && !(was && Math.hypot(p.x - was.x, p.y - was.y) < r)) return false; }
             const print = this.footprint && this.footprint(x, y);

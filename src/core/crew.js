@@ -40,7 +40,8 @@ NR.define(function (NR) {
 
         // ── The crew ──────────────────────────────────────────────────────────
         stepCrews() {
-            if (this.lamps && this.tick % 30 === 0 && this.crews.length < CREWS) for (const p of this.lamps) if (p.down && this.time - p.down > WAIT && this.sendCrew(p)) break;
+            if (!this.help && this.lamps && this.tick % 30 === 0) { const eyes = [this.player && this.player.car, this.walker, this.watched].filter(Boolean); for (const p of this.lamps) if (p.down && !this.crews.some(q => q.lamp === p) && eyes.every(e => Math.hypot(e.x - p.x, e.y - p.y) > 95)) p.down = 0; }
+            if (this.help && this.lamps && this.tick % 30 === 0 && this.crews.length < CREWS) for (const p of this.lamps) if (p.down && this.time - p.down > WAIT && this.sendCrew(p)) break;
             for (const q of this.crews.slice()) this.stepCrew(q);
         },
         /** Is anybody mending this street, or about to, or is there an accident in it? */

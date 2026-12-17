@@ -178,6 +178,8 @@ NR.define(function (NR) {
             return out;
         }
 
+        /** Is a point on this car, or within m metres of it? */
+        over(o, x, y, m) { const dx = x - o.x, dy = y - o.y, c = Math.cos(o.a), s = Math.sin(o.a); return Math.abs(dx * c + dy * s) < o.length / 2 + m && Math.abs(dy * c - dx * s) < o.width / 2 + m; }
         /** Take a parked car out of its place, and put it back wherever it is now. */
         unpark(c) { const l = this.hash.get(this.key(c.x, c.y)); l.splice(l.indexOf(c), 1); c.moved = true; }
         repark(c) { const k = this.key(c.x, c.y); if (!this.hash.has(k)) this.hash.set(k, []); this.hash.get(k).push(c); c.moved = false; }

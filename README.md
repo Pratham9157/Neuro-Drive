@@ -55,7 +55,7 @@ A living city with 92 everyday cars, and people who wait, cross and jump clear. 
 - **People.** Passengers walk to the car, open the door and get in, then get out and walk away. Anyone you nearly hit at low speed shouts at you.
 - **Rides.** While your taxi is empty you see three more requests and can swap to any of them. Some people are in a hurry and pay more, some need a stop on the way, and some change their mind half way. The time allowed for a full tip depends on the distance.
 - **Traffic lights** can be everywhere, at a few busy junctions, or off. Where there are none, cars take turns. A note warns you of a red light ahead, of the opening bridge, and of a repair crew.
-- **Crashes have consequences.** Cars you hit are shoved, spun or rolled over, with their alarm and hazard lights going. A crane truck comes and sets them back on their wheels. Hit a person at speed and they are knocked out; people gather round, and an ambulance crew carries them off on a stretcher. It costs you four stars.
+- **Crashes have consequences.** Cars you hit are shoved, spun or rolled over. After a serious crash help comes, one to three of each truck depending on how bad it is. Medics get people out and take them to hospital, then a crane puts the cars back on their wheels. Some cars catch fire: a fire engine comes first, pulls people out and puts it out, and the wreck is carried off. A burnt robotaxi starts again in another part of the city. Hit a person at speed and they are knocked out, which costs you four stars. If you would rather not hear sirens, choose `Keep it quiet` under Options: nobody comes, and everything is put right once you have driven away.
 - **Trees and lamps are solid.** A tree stops you. A street lamp breaks and falls over; a crew with a crane arrives, closes the road, and mends it in about 20 seconds.
 - **Closed streets.** Police, roadworks and burst pipes close a street for a minute or two, and routes change to go round it.
 - **Picture book.** Stop at a sight, or walk up to it, and its photo goes on a page of your book. The first photo of each of the 16 places pays. `Take me there` on an empty page sends the autopilot.
@@ -104,8 +104,10 @@ src/core/      The engine. No browser code, so it runs in the page, a worker and
   drawbridge.js  The bridge that opens, its gates and its ship
   onfoot.js      Explore mode, walking
   crew.js        Solid trees and lamps, and the crew that mends lamps
-  crash.js       Cars thrown about, and the crane that puts them back
-  casualty.js    People hit by a car, bystanders, the ambulance
+  crash.js       Cars thrown about and rolled over
+  footpath.js    How people find their way round cars
+  emergency.js   Fires, fire engines, ambulances and cranes
+  casualty.js    People hit by a car, bystanders, medics
   citysim.js     City traffic, people, taxis and their brains
   citylife.js    Taking turns at junctions, closed streets, rides and tours
   cityschool.js  City evolution and the driving test

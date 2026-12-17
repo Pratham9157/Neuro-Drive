@@ -163,6 +163,12 @@ NR.Sound = class {
         this.growl(3.5, 2.8, 58, 1.3 * near, 0.65);
         this.burst("bandpass", 900, 0.5, 0.4 * near, 3, 0.2);      // water pouring off it
     }
+    /** Crackling. Call every frame near a fire. */
+    fire(near, dt) {
+        if (!this.ctx || !this.on || near < 0.03 || !dt) return;
+        if (Math.random() < dt * 26) this.burst("bandpass", 900 + Math.random() * 2600, 1.6, (0.05 + Math.random() * 0.16) * near, 0.02 + Math.random() * 0.05);
+        if (Math.random() < dt * 5) this.burst("lowpass", 260, 0.6, 0.32 * near, 0.6);
+    }
     /** Two sounds that go on for as long as something is wrong: a car alarm and an ambulance. Call every frame, 0 for silence. */
     emergency(alarm, siren) {
         if (!this.ctx) return;

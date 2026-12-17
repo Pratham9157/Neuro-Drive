@@ -199,6 +199,10 @@
         <div id="lightsSeg" class="seg thirds" role="group" aria-label="Traffic lights">
             <button data-lights="all" title="Lights at every junction">Everywhere</button><button data-lights="few" title="Lights at the busiest junctions only. Cars take turns at the rest">A few</button><button data-lights="off" title="No lights at all. Cars take turns at every junction">Off</button>
         </div>
+        <h2>After a crash</h2>
+        <div id="helpSeg" class="seg" role="group" aria-label="After a crash">
+            <button data-help="on" title="Cranes, ambulances and fire engines come and clear it up">Send help</button><button data-help="off" title="No trucks and no sirens. Everything is put right once you have driven away">Keep it quiet</button>
+        </div>
         <h2>Show</h2>
         <div class="row"><button id="visionBtn" aria-pressed="true" title="Outlines around what the car has noticed (V)">Car vision</button><button id="cityMapBtn" aria-pressed="true" title="The small map in the corner">Corner map</button></div>
         <h2>Watch</h2>
@@ -351,6 +355,8 @@
     <script src="src/core/crew.js"></script>
     <script src="src/core/onfoot.js"></script>
     <script src="src/core/crash.js"></script>
+    <script src="src/core/footpath.js"></script>
+    <script src="src/core/emergency.js"></script>
     <script src="src/core/casualty.js"></script>
     <script src="src/core/cityschool.js"></script>
     <script src="src/core/worker.js"></script>
@@ -368,6 +374,7 @@
     <script src="src/view/barriers.js"></script>
     <script src="src/view/footprint.js"></script>
     <script src="src/view/repair.js"></script>
+    <script src="src/view/blaze.js"></script>
     <script src="src/view/rescue.js"></script>
     <script src="src/view/pictures.js"></script>
     <script src="src/view/signposts.js"></script>

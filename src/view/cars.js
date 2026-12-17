@@ -124,7 +124,7 @@
             });
             this.blink = instanced(new T.BoxGeometry(0.2, 0.16, 0.3), new T.MeshBasicMaterial({ color: new T.Color(4, 1.6, 0.1) }), max * 2);
             this.add(this.blink);
-            this.max = max;
+            this.max = max; this.tint = new Map();
         }
         /** The colour of the i-th car of a kind, and how to give one another colour. */
         colourOf(kind, i) { return this.colours[(i * 5 + ["hatch", "suv", "truck"][kind].length) % this.colours.length]; }
@@ -138,7 +138,7 @@
                 const w = loose && loose.get(o / 5);
                 if (w) {
                     let M; for (const p of this.kinds[k]) M = setRolled(p, i, x, y, a, h, tilt, w);
-                    if (w.colour) { this.kinds[k][0].setColorAt(i, w.colour); this.kinds[k][0].instanceColor.needsUpdate = true; }
+                    if (w.colour) { this.tint.set(k * 1000 + i, 2); this.kinds[k][0].setColorAt(i, w.colour); this.kinds[k][0].instanceColor.needsUpdate = true; }
                     if (on && w.flash) for (const e of [len[k], -len[k]]) for (const z of [wid[k], -wid[k]]) { const q = M, X = q[0] * e + q[4] * 0.8 + q[8] * z + q[12], H = q[1] * e + q[5] * 0.8 + q[9] * z + q[13], V = q[2] * e + q[6] * 0.8 + q[10] * z + q[14]; spots.push([X, V, a, H]); }
                     continue;
                 }
@@ -148,6 +148,8 @@
                     for (const e of [len[k], -len[k]]) setInstance(this.blink, b++, x + c * e - s * z, y + s * e + c * z, a, 1, 0.8 + h + e * tilt);
                 }
             }
+            // Whoever has this place after a burnt car gets a clean coat again.
+            for (const [j, left] of this.tint) if (left > 1) this.tint.set(j, 1); else { const k = Math.floor(j / 1000), i = j % 1000; this.kinds[k][0].setColorAt(i, this.colourOf(k, i)); this.kinds[k][0].instanceColor.needsUpdate = true; this.tint.delete(j); }
             for (const [x, y, a, h] of spots) setInstance(this.blink, b++, x, y, a, 1.25, h);
             this.kinds.forEach((parts, k) => parts.forEach(p => { p.count = n[k]; p.instanceMatrix.needsUpdate = true; }));
             this.blink.count = b; this.blink.instanceMatrix.needsUpdate = true;
