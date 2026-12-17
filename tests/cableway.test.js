@@ -35,17 +35,37 @@ test("between one and five people wait, and everyone rides the whole round", () 
 
 test("a player behind five people is aboard within 20 seconds, and gets out where they got in", () => {
     for (let k = 0; k < 4; k++) {
-        const sim = make(8, -4.75), Q = sim.cable, w = sim.walker; run(sim, k * 2.3); fill(sim, 5); assert.equal(sim.cableSpot(), "line"); sim.joinCable();
+        const sim = make(8, -4.75), Q = sim.cable, w = sim.walker; run(sim, k * 2.3); fill(sim, 5); assert.ok(sim.cableSpot()); sim.joinCable();
         assert.equal(Q.line.indexOf(w), 5); assert.ok(run(sim, 60, () => w.cabin) < 20);
         let far = 0; run(sim, 130, () => { far = Math.max(far, q.x - w.x); return !w.cabin; }); assert.ok(far > 240);
         run(sim, 5, () => !w.leaving); assert.ok(Math.hypot(w.x - L.exit.x, w.y - L.exit.y) < 0.3); assert.equal(sim.events.filter(e => /pushin|unqueue/.test(e.type)).length, 0);
     }
 });
 
-test("pushing in makes the others angry, once, and gets the next cabin", () => {
-    const sim = make(-1, -5.6), w = sim.walker, Q = sim.cable; fill(sim, 4); w.x = q.x - 0.5; w.y = q.y - 5.7;
-    assert.equal(sim.joinCable(), "push"); assert.equal(Q.line[0], w); const e = sim.events.filter(e => e.type === "pushin"); assert.equal(e.length, 1); assert.equal(e[0].people.length, 4);
-    assert.equal(sim.joinCable(), null); assert.ok(run(sim, 30, () => w.cabin) < 10);
+test("skipping the line makes the others angry, once, and gets the next cabin", () => {
+    const sim = make(-1, -5.6), w = sim.walker, Q = sim.cable; fill(sim, 4); w.x = q.x - 0.5; w.y = q.y - 5.7; const said = () => sim.events.filter(e => e.type === "pushin");
+    assert.ok(sim.joinCable(true)); run(sim, 3, () => !w.skip); assert.equal(Q.line[0], w); assert.equal(said().length, 1); assert.equal(said()[0].people.length, 4);
+    assert.equal(sim.joinCable(true), false); assert.ok(run(sim, 30, () => w.cabin) < 10);
+});
+
+test("from anywhere in front of the station the player walks to their place, never over the track", () => {
+    for (const skip of [false, true]) for (const [x, y] of [[12, 3], [9, -9], [-2.6, 4.75], [7, 9], [-3, -5.7], [1.5, -5.6]]) {
+        const sim = make(60, 0), w = sim.walker, Q = sim.cable; w.d.car.x += 60; fill(sim, 4); w.x = q.x + x; w.y = q.y + y; assert.ok(sim.cableSpot(), `${x},${y}`);
+        sim.joinCable(skip); let bad = 0;
+        assert.ok(run(sim, 12, () => { if (!w.cabin && sim.onCableWay(w.x, w.y)) bad++; return w.cabin || !w.skip && !w.path.length; }) < 12, `${skip} ${x},${y}`);
+        assert.equal(bad, 0); assert.equal(sim.events.some(e => e.type === "pushin"), skip); assert.ok(run(sim, 40, () => w.cabin) < 40);
+    }
+});
+
+test("the keys for the line only work on foot, in front of the station, and not right beside the taxi", () => {
+    const sim = make(30, 0), w = sim.walker; assert.equal(sim.cableSpot(), false); assert.equal(sim.joinCable(), false);
+    w.x = w.d.car.x - 1.7; w.y = w.d.car.y; assert.equal(sim.cableSpot(), false);
+    sim.walker = null; assert.equal(sim.cableSpot(), false); assert.equal(sim.joinCable(true), false);
+});
+
+test("nobody pays for a line they did not skip after all", () => {
+    const sim = make(12, 3), w = sim.walker, Q = sim.cable; fill(sim, 4); w.x = q.x + 9; w.y = q.y - 3; sim.joinCable(true); run(sim, 1); assert.ok(w.skip && !Q.line.includes(w));
+    sim.leaveCable(); run(sim, 8); assert.ok(!w.queue && !w.skip); assert.equal(sim.events.filter(e => e.type === "pushin").length, 0);
 });
 
 test("walking off leaves the line, and jumping to the taxi leaves the cabin", () => {

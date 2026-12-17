@@ -31,6 +31,7 @@
             <button id="soundBtn" aria-pressed="true">Sound</button>
             <button id="keysBtn" title="All keys and shortcuts (K)">Keys</button>
             <button id="helpBtn">Help</button>
+            <button id="contactBtn" title="Write to the maker of NeuroCitySim">Contact</button>
         </div>
     </header>
 
@@ -176,6 +177,7 @@
     <button id="handleCityRight" class="handle right city-only" aria-controls="cityRight"><svg viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M8 2 2 8l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Autopilot</span></button>
     <canvas id="cityMap" class="corner-map city-only" role="img" aria-label="Map of the streets around you" title="Click for the big map (M)"></canvas>
     <p id="lightAlert" class="light-alert city-only" hidden><i></i><span id="lightText"></span></p>
+    <p id="footTip" class="foot-tip city-only" aria-live="polite" hidden></p>
     <p id="cityCall" class="callout city-only" aria-live="polite"></p>
     <footer class="transport city-only city-bar">
         <p id="citySpeedBox" class="speed"><b id="citySpeed">0</b> km/h</p>
@@ -246,7 +248,7 @@
             <button data-start="race"><b>Race</b><span>Take on the brains yourself</span></button>
             <button data-start="city"><b>City</b><span>Taxis, traffic and a driving school</span></button>
         </div>
-        <p class="hint"><button id="titleKeys">Keys and shortcuts</button><span>Press any key to carry on where you left off</span></p>
+        <p class="hint"><button id="titleKeys">Keys and shortcuts</button><button id="titleContact">Contact us</button><span>Press any key to carry on where you left off</span></p>
     </section>
 
     <!-- ── Dialogs ──────────────────────────────────────────────── -->
@@ -325,7 +327,7 @@
         <p>Choose <b>Rides</b>, <b>Short tour</b> (5 sights) or <b>Grand tour</b> (all 16) in the taxi panel. On a tour, your passenger gets out at each sight. Wait close by until they wave and say they are ready. Diamonds on the map mark the sights.</p>
         <p>Press <kbd>M</kbd> for the big map with every name on it. Click a diamond there to drive to it. In town, boards before junctions point the way. Traffic lights, car vision and the corner map are under <b>Options</b>. The driving school is in the <b>Autopilot</b> panel on the right.</p>
         <p><b>Explore</b> switches off the requests, so you can drive wherever you like. Stop the taxi and press <kbd>E</kbd> to get out and walk: <kbd>W A S D</kbd> to move, <kbd>Shift</kbd> to run. Drag with the mouse to look around, at a sight, on foot or from the car, and scroll to come closer.</p>
-        <p>East of the town, four bridges cross the river. The Harbour Bridge opens for a tall ship every few minutes. Wait at the gate until it has passed. The bridge leads to a tunnel and then up the mountain, to a hill station where people want rides too. The Summit Viewpoint up there shows the whole city. The cable car next to it takes you down to the old town and back: stand at the back of the line and press <kbd>E</kbd>. Keep an eye on the water: some things in it pay a reward the first time you see them.</p>
+        <p>East of the town, four bridges cross the river. The Harbour Bridge opens for a tall ship every few minutes. Wait at the gate until it has passed. The bridge leads to a tunnel and then up the mountain, to a hill station where people want rides too. The Summit Viewpoint up there shows the whole city. The cable car next to it takes you down to the old town and back: walk up to it and press <kbd>E</kbd> to join the line. Keep an eye on the water: some things in it pay a reward the first time you see them.</p>
         <p>Every sight you stop at goes into your <b>Picture book</b>, and the first photo of each place pays. Press <kbd>B</kbd> to open it. <b>Awards</b> at the top lists all achievements, for all three modes. Trees are solid and so are street lamps, though lamps break: a crew then closes the road for about 20 seconds to mend it.</p>
         <p>While your taxi is empty, other people nearby ask for a ride too. Click one, or press <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>, to take that one instead. Streets sometimes close for the police, roadworks or a burst pipe, and your route changes to go around them. Spend what you earn in the <b>Garage</b>.</p>
         <label>Graphics <select id="quality"><option value="auto">Auto</option><option value="high">High</option><option value="low">Low</option></select></label>
@@ -336,6 +338,13 @@
         <div class="shop-head"><h2>Keys and shortcuts</h2><div id="keysSeg" class="seg" role="group" aria-label="Which mode"><button data-keys="train">Train</button><button data-keys="race">Race</button><button data-keys="city">City</button></div></div>
         <div id="keysList"></div>
         <div class="row end"><button data-close class="go" autofocus>Got it</button></div>
+    </dialog>
+
+    <dialog id="contactDlg">
+        <h2>Contact us</h2>
+        <p>Found a bug, have an idea, or just want to say hello? Write to us.</p>
+        <p class="mail"><a id="contactMail" href="mailto:prabhav1798@gmail.com?subject=NeuroCitySim">prabhav1798@gmail.com</a></p>
+        <div class="row end"><button id="contactCopy">Copy address</button><button data-close class="go" autofocus>Close</button></div>
     </dialog>
 
     <div id="tip" hidden></div>

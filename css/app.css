@@ -226,6 +226,9 @@ body[data-mode="city"].city-map-on .panel.right { max-height: calc(100vh - 316px
 .thirds button { padding: 6px 0; font-size: 14px; }
 .light-alert { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 7px 14px; background: var(--panel); border-radius: 4px; font-size: 17px; pointer-events: none; z-index: 1; white-space: nowrap; }
 .light-alert i { width: 14px; height: 14px; border-radius: 50%; background: #ff3b30; box-shadow: 0 0 10px #ff3b30; }
+.foot-tip { position: fixed; bottom: 104px; left: 50%; transform: translateX(-50%); display: flex; gap: 26px; padding: 10px 18px; background: var(--panel); border-radius: 4px; font-size: 18px; pointer-events: none; z-index: 1; white-space: nowrap; }
+.foot-tip[hidden] { display: none; }
+.foot-tip kbd { margin-right: 9px; padding: 2px 9px; font-weight: 700; background: var(--text, #e9ede8); color: #14181a; }
 #stage { touch-action: none; }
 .light-alert.amber i { background: #ffb020; box-shadow: 0 0 10px #ffb020; }
 
@@ -406,6 +409,8 @@ fieldset { border: 0; padding: 0; margin: 16px 0; }
 legend { color: var(--dim); margin-bottom: 6px; padding: 0; }
 .keys { color: var(--dim); line-height: 1.9; }
 #keysBtn.fresh { color: var(--hot); }
+#contactDlg .mail { font-size: 24px; font-weight: 600; overflow-wrap: anywhere; user-select: text; }
+#contactDlg a { color: var(--hot); }
 #keysDlg { width: min(860px, 94vw); }
 #keysDlg .shop-head { align-items: center; }
 #keysDlg h2 { margin: 0; }
@@ -438,8 +443,9 @@ legend { color: var(--dim); margin-bottom: 6px; padding: 0; }
 #toast { position: fixed; left: 50%; bottom: 76px; transform: translateX(-50%); background: #05080a; padding: 9px 16px; border-radius: 3px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 8; max-width: 90vw; }
 #toast.show { opacity: 1; }
 
-@media (max-width: 1240px) { .bar { gap: 10px; padding: 0 10px; } .clock { width: 150px; margin-right: 0; } .track-btn small { display: none; } .bar-right { gap: 5px; } }
+@media (max-width: 1400px) { .bar { gap: 10px; padding: 0 10px; } .clock { width: 150px; margin-right: 0; } .track-btn small { display: none; } .bar-right { gap: 5px; } }
 @media (max-width: 1140px) { .clock { width: 120px; } .clock output, .rate, .track-btn small { display: none; } }
+@media (max-width: 1180px) { .bar button { padding-left: 8px; padding-right: 8px; font-size: 14px; } .bar { gap: 7px; } .bar h1 { font-size: 18px; } .clock { width: 96px; } #awardsCount { display: none; } }
 @media (max-width: 1640px) {                /* the city's bar is longer */
     #cityMap { bottom: 74px; }
     body[data-mode="city"].city-map-on .panel.right { max-height: calc(100vh - 376px); }

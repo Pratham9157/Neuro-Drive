@@ -19,7 +19,7 @@
         ],
         city: [
             ["Driving", [["W", "A", "S", "D", "or", "arrows"], "Drive. Takes the wheel from the autopilot"], [["Space"], "Handbrake"], [["T"], "Autopilot on or off"], [["R"], "Put the taxi back on the road"], [["1", "2", "3"], "Take another ride request"]],
-            ["On foot", [["E"], "Get out of the stopped taxi, or back in"], [["W", "A", "S", "D"], "Walk"], [["Shift"], "Run"], [["R"], "Jump back to the taxi"], [["E"], "Cable car: join the line. Pushing in costs $100"], [["C"], "In the cable car: from inside or outside"]],
+            ["On foot", [["E"], "Get out of the stopped taxi, or back in"], [["W", "A", "S", "D"], "Walk"], [["Shift"], "Run"], [["R"], "Jump back to the taxi"], [["E"], "At the cable car: join the line, or leave it"], [["Q"], "At the cable car: skip the line. Costs $100"], [["C"], "In the cable car: from inside or outside"]],
             ["Looking around", [["Drag"], "Look around with the mouse"], [["Scroll"], "Closer or further away"], [["C"], "Change the camera"], [["F"], "Watch the next robotaxi"], [["V"], "Car vision: see what the brain sees"]],
             ["Open", [["M"], "Big map. Click a sight to be driven there"], [["G"], "Garage"], [["B"], "Picture book"], [["J"], "Music"], [["N"], "Next song"], [["K"], "This list"]],
             ["Screen", [["P", "or", "Esc"], "Pause"], [["["], "Left panel"], [["]"], "Right panel"], [["H"], "Hide everything, press again to bring it back"]]

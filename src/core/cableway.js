@@ -6,7 +6,7 @@
  * or null where there is none (the driving school, the old town on its own).
  */
 NR.define(function (NR) {
-    const SIDE = 2.6, CREEP = 0.8, CRUISE = 7.5, TURN = 2.6, HEADWAY = 8.5, SAMPLES = 4096, SEATS = 4, MOST = 5, PACE = 1.5, GAP = 1.05, PEOPLE = 26, FOLD = 1.1;
+    const SIDE = 2.6, CREEP = 0.8, CRUISE = 7.5, TURN = 2.6, HEADWAY = 8.5, SAMPLES = 4096, SEATS = 4, MOST = 5, PACE = 1.5, BRISK = 2.6, GAP = 1.05, PEOPLE = 26, FOLD = 1.1;
     const FINE = NR.LINE_FINE = 100;
     const CHAIRS = [[-0.95, -0.5], [0.95, 0.5], [-0.95, 0.5], [0.95, -0.5]];   // where passengers stand in a cabin
 
@@ -80,8 +80,8 @@ NR.define(function (NR) {
             if (w && w.cabin) this.carry(w, dt);
         },
         /** One step on foot towards a place. False once there. */
-        amble(p, to, dt, face) {
-            const dx = to.x - p.x, dy = to.y - p.y, d = Math.hypot(dx, dy), v = d > 0.06 ? Math.min(PACE, d * 4 + 0.2) : 0; p.px = p.x; p.py = p.y; p.pa = p.a;
+        amble(p, to, dt, face, pace = PACE) {
+            const dx = to.x - p.x, dy = to.y - p.y, d = Math.hypot(dx, dy), v = d > 0.06 ? Math.min(pace, d * 4 + 0.2) : 0; p.px = p.x; p.py = p.y; p.pa = p.a;
             p.vf = v; if (v) { const m = Math.min(d, v * dt); p.x += dx / d * m; p.y += dy / d * m; p.walk += m; p.a += NR.wrapAngle(Math.atan2(dy, dx) - p.a) * Math.min(1, 9 * dt); } else if (face !== undefined) p.a += NR.wrapAngle(face - p.a) * Math.min(1, 6 * dt);
             return v > 0;
         },
@@ -101,7 +101,7 @@ NR.define(function (NR) {
         },
         /** A cabin comes past the front of the line. With the player waiting it fills up, so that the line moves; otherwise some always stay behind. */
         board(c) {
-            const Q = this.cable, w = this.walker, mine = w && Q.line.includes(w), ready = p => Math.hypot(p.x - Q.front.x, p.y - Q.front.y) < GAP * SEATS + 0.8, max = mine ? SEATS : Math.min(Q.line.length - 1, 1 + Q.rand.int(2));
+            const Q = this.cable, w = this.walker, mine = w && Q.line.includes(w), ready = p => !(p.path && p.path.length) && Math.hypot(p.x - Q.front.x, p.y - Q.front.y) < GAP * SEATS + 0.8, max = mine ? SEATS : Math.min(Q.line.length - 1, 1 + Q.rand.int(2));
             let n = 0; while (n < max && c.in.length < SEATS && Q.line.length && ready(Q.line[0])) {
                 const p = Q.line.shift(); p.seat = CHAIRS.findIndex((_, i) => !c.in.some(o => o.seat === i)); p.cabin = c; c.in.push(p); p.from = { x: p.x, y: p.y }; p.entering = FOLD + n * 0.45; p.rise = 0; p.was = undefined;
                 if (p === w) { w.queue = false; this.emit("aboard", w.d); } else p.state = "in"; n++;
@@ -117,24 +117,28 @@ NR.define(function (NR) {
         },
 
         // ── The player ────────────────────────────────────────────────────────
-        /** What the player on foot could do here: "line" (at its back), "push" (at its front, past the others), "near" or null. */
+        /** Is the player on foot in front of the station, free to join the line? Right beside their taxi they are not: there E means getting in. */
         cableSpot() {
-            const Q = this.cable, w = this.walker; if (!Q || !w || w.queue || w.cabin || w.leaving || Math.hypot(w.x - Q.q.x, w.y - Q.q.y) > 16) return null;
-            const n = Q.line.length, end = this.spotInLine(n), front = Math.hypot(w.x - Q.front.x, w.y - Q.front.y), tail = Math.hypot(w.x - end.x, w.y - end.y);
-            if (tail < 2.4 && (!n || w.x > this.spotInLine(n - 1).x - 0.2)) return "line";
-            if (w.x < Q.q.x + 4.6 && w.y < Q.q.y - 3 && w.y > Q.q.y - 7.5 && (front < 4.6 || w.x < Q.q.x)) return n ? "push" : "line";
-            return "near";
+            const Q = this.cable, w = this.walker; if (!Q || !w || w.queue || w.cabin || w.leaving || Math.hypot(w.x - Q.q.x, w.y - Q.q.y) > 15) return false;
+            const end = this.spotInLine(Q.line.length), taxi = Math.hypot(w.x - w.d.car.x, w.y - w.d.car.y);
+            return taxi > 4.6 || taxi > Math.hypot(w.x - end.x, w.y - end.y);
         },
-        /** E at the cable car. Returns what it did, as above. Pushing in costs money: the page collects it. */
-        joinCable() {
-            const at = this.cableSpot(), Q = this.cable, w = this.walker; if (at !== "line" && at !== "push") return at;
-            w.queue = true; w.vf = 0; w.calm = true;                // a key still held down does not count as walking off
-            if (at === "line") Q.line.push(w);
-            else { const cross = Q.line.slice(); Q.line.unshift(w); for (const p of cross) p.angry = 4; this.emit("pushin", w.d, { people: cross }); }
-            return at;
+        /** Join the line at its back, or `skip` it. The player walks there by themselves. Those who skip pay for it once they are at the front ("pushin"). */
+        joinCable(skip) {
+            if (!this.cableSpot()) return false;
+            const Q = this.cable, w = this.walker, q = Q.q, side = Q.front.y - 0.95, n = Q.line.length;   // side: the free strip along the line, away from the cabins
+            w.queue = true; w.vf = 0; w.calm = true; w.skip = !!skip && n > 0; w.path = [];        // calm: a key still held down does not count as walking off
+            const goal = w.skip ? [Q.front.x, side] : null, end = this.spotInLine(n);
+            if (w.x > q.x + 5.6 || w.y > Q.front.y + 1.2) {         // from the road, or round the front of the building from its other side
+                const a = [w.x, w.y], b = [Math.max(q.x + 6.4, w.x), w.y], c = [q.x + 6.4, w.skip ? side : end.y];
+                if (b[0] > w.x) w.path.push(b); w.path.push(...this.footpath(b[0] > w.x ? b : a, c).slice(1)); if (goal) w.path.push(goal);
+            } else if (goal) w.path.push([w.x, side], goal);
+            else if (w.x < end.x - 0.7) w.path.push([w.x, side], [end.x, side]);
+            if (!w.skip) Q.line.push(w);
+            return true;
         },
         /** Out of the line, or out of a cabin by magic (R). */
-        leaveCable() { const Q = this.cable, w = this.walker; if (!Q || !w) return; Q.line = Q.line.filter(p => p !== w); if (w.cabin) w.cabin.in = w.cabin.in.filter(p => p !== w); w.cabin = null; w.queue = w.leaving = false; w.entering = 0; },
+        leaveCable() { const Q = this.cable, w = this.walker; if (!Q || !w) return; Q.line = Q.line.filter(p => p !== w); if (w.cabin) w.cabin.in = w.cabin.in.filter(p => p !== w); w.cabin = null; w.queue = w.leaving = w.skip = false; w.path = null; w.entering = 0; },
         /** The player while waiting or riding. True when there is nothing else to do for them. */
         stepPassenger() {
             const w = this.walker, Q = this.cable; if (!Q || !w.queue && !w.cabin && !w.leaving) return false;
@@ -143,6 +147,8 @@ NR.define(function (NR) {
             if (w.leaving) { w.leaving = this.amble(w, Q.exit, NR.DT); return true; }
             if (Math.abs(w.go) > 0.3 && !w.calm) { this.leaveCable(); this.emit("unqueue", w.d); return false; }
             if (Math.abs(w.go) < 0.1) w.calm = false;
+            if (w.path.length) { const [x, y] = w.path[0]; this.amble(w, { x, y }, NR.DT, undefined, BRISK); if (Math.hypot(x - w.x, y - w.y) < 0.4) w.path.shift(); return true; }
+            if (w.skip) { w.skip = false; const cross = Q.line.slice(); Q.line.unshift(w); for (const p of cross) p.angry = 4; if (cross.length) this.emit("pushin", w.d, { people: cross }); }
             const s = this.spotInLine(Q.line.indexOf(w)); this.amble(w, s, NR.DT, Math.PI); return true;
         },
         /** The way under the cabins is no place to walk. */

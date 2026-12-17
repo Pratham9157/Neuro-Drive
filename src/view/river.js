@@ -254,13 +254,12 @@
             const tail = new T.CatmullRomCurve3([[-17, -2, 0], [-18.5, 1.4, 0], [-20.4, 2.6, 0], [-21.6, 1.8, 0]].map(v => new T.Vector3(...v))); this.humps.push(mesh(new T.TubeGeometry(tail, 16, 0.36, 8), skin)); this.humps.push(mesh(new T.ConeGeometry(0.8, 1.5, 4).scale(1, 1, 0.3).rotateZ(2.2), belly, -21.8, 1.5, 0));
             // Foam and spray where it breaks the surface.
             this.ripples = [0, 1, 2].map(i => { const m = new T.Mesh(new T.RingGeometry(0.82, 1, 48).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: 0xdfeef2, transparent: true, depthWrite: false })); m.position.y = 0.08; m.renderOrder = 1; g.add(m); return m; });
-            g.visible = false; this.up = 0; this.shown = 99; this.cried = -99; this.eye = null; this.calls = -99; this.add(g);
+            g.visible = false; this.up = 0; this.shown = 99; this.cried = -99; this.eye = null; this.calls = -99; this.due = 60; this.add(g);
         }
-        /** Bring it up now, because somebody came to see it. */
-        call() { if (this.time - this.calls > 24 && !(this.up > 0)) this.calls = this.time + 0.4; }
+        /** Somebody is at the water. It comes up for them, but only when it has rested: five to seven minutes from one time to the next. */
+        call() { if (this.time < this.due) return; this.calls = this.time + 0.4; this.due = this.time + 300 + Math.random() * 120; }
         swim(time) {
-            // About once every three minutes, for twenty seconds, unless it was called.
-            const own = time % 170 - 95, called = time - this.calls, t = called > 0 && called < 22 ? called : own, g = this.beast;
+            const t = time - this.calls, g = this.beast;           // up for twenty seconds
             this.shown = t; this.up = NR.clamp(Math.min(t / 3.5, (20 - t) / 3), 0, 1); g.visible = this.up > 0;
             if (!g.visible) return;
             const u = this.up * this.up * (3 - 2 * this.up), sink = (1 - u) * 11;

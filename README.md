@@ -78,7 +78,8 @@ The same list is in the game: press `K`.
 | `Shift` | Run |
 | Drag, scroll | Look around, closer or further away (also from the car) |
 | `R` | Jump back to the taxi |
-| `E` at the cable car | Join the line. At the front it pushes in, which costs $100 |
+| `E` at the cable car | Join the line, or leave it again |
+| `Q` at the cable car | Skip the line, which costs $100 |
 | `C` in the cable car | See it from inside or from outside |
 
 **City, windows**
@@ -119,7 +120,7 @@ A living city with 92 everyday cars, and people who wait, cross and jump clear. 
 - **Traffic learns too.** The 92 everyday cars use an evolved brain for their pedals. Once yours beats the Graduate and passes a road test with 85 copies of itself, every car in the city switches to it.
 - **Explore.** Goes off duty: no requests, drive anywhere. Stop near a sight to look at it.
 - **Get out and walk.** Stop and press `E`. `W A S D` to walk, `Shift` to run, drag to look around. Walk up to the sights, along the piers or over the bridges. `R` jumps back to the taxi.
-- **The cable car.** Park at the hill station, join the back of the line and ride over the cliff and the river to the old town and back. You look around from inside, other people ride along, and you get out where you got in. The line moves on within 20 seconds. Push in and everybody shouts, and it costs you $100.
+- **The cable car.** Park at the hill station, walk up to it, press `E` to join the line and ride over the cliff and the river to the old town and back. You look around from inside, other people ride along, and you get out where you got in. The line moves on within 20 seconds. Skip the line with `Q` and everybody shouts, and it costs you $100.
 - **The river.** Four bridges cross it: an old stone one, an iron arch, a red suspension bridge and the Harbour Bridge, which opens in the middle for a tall ship. Its gates close, it waits until nobody is left on it, lifts, and comes down again. Boats and yachts sail past, and at night the city lights reflect in the water. Drive along the river near the Monster Lookout and something may surface: your taxi stops, people point, and it roars. Something else floats near one of the bridges that fans of the original project will recognise. Spotting either pays a one-time reward.
 - **The mountain.** Cross the Harbour Bridge, go through the tunnel and climb the hairpins to the hill station, 96 m up. People ask for rides up there and back down, and the Summit Viewpoint looks over the whole city.
 - **People.** Passengers walk to the car, open the door and get in, then get out and walk away. Anyone you nearly hit at low speed shouts at you.

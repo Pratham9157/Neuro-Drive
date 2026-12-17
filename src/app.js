@@ -470,11 +470,20 @@
     for (const [id, key] of [["handleLeft", "left"], ["handleRight", "right"], ["mapBtn", "map"], ["handleCityLeft", "cityLeft"], ["handleCityRight", "cityRight"], ["cityMapBtn", "cityMap"]]) $(id).onclick = () => { settings[key] = !settings[key]; saveSettings(); layout(); };
     layout();
     $("helpBtn").onclick = () => $("helpDlg").showModal();
-    let keysStopped = false;                                       // the list of keys stopped the race, so closing it starts it again
-    const guide = new NR.KeyGuide({ store, mode: () => document.body.classList.contains("titled") ? settings.mode : mode, pause: on => {
+    let keysStopped = false;                                       // a window opened from the top bar stopped the race, so closing it starts it again
+    const holdRace = on => {
         if (on) { keysStopped = mode === "race" && !!race && !racePaused; if (keysStopped) racePaused = true; }
         else if (keysStopped) { keysStopped = racePaused = false; keys.clear(); }
-    } });
+    };
+    const guide = new NR.KeyGuide({ store, mode: () => document.body.classList.contains("titled") ? settings.mode : mode, pause: holdRace });
+    // Contact: the address opens the visitor's own mail program, or can be copied. The site sends nothing itself.
+    for (const id of ["contactBtn", "titleContact"]) $(id).onclick = e => { e.stopPropagation(); if (document.querySelector("dialog[open]")) return; holdRace(true); $("contactDlg").showModal(); };
+    $("contactDlg").addEventListener("close", () => { holdRace(false); $("contactCopy").textContent = "Copy address"; });
+    $("contactCopy").onclick = async () => {
+        const a = $("contactMail"); let ok = true;
+        try { await navigator.clipboard.writeText(a.textContent); } catch { ok = false; getSelection().selectAllChildren(a); }   // no clipboard here: leave it selected, ready for Ctrl+C
+        $("contactCopy").textContent = ok ? "Copied" : "Press Ctrl+C";
+    };
 
     const showHour = (hour = settings.hour) => { const h = Math.floor(hour), m = Math.floor(hour % 1 * 60); $("hourOut").textContent = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`; view.hour = hour; if (document.activeElement !== $("hour")) $("hour").value = hour; };
     $("hour").oninput = e => { settings.hour = +e.target.value; city.hour = null; showHour(); };
