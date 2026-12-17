@@ -42,7 +42,7 @@
             // An open dialog covers the rest of the page, so the note goes inside it.
             (document.querySelector("dialog[open]") || document.body).append(box);
             requestAnimationFrame(() => box.classList.add("show")); this.app.sound.chime([659, 784, 988, 1319]);
-            setTimeout(() => { box.classList.remove("show"); setTimeout(() => { document.body.append(box); this.showing = false; }, 400); }, 4600);
+            setTimeout(() => { box.classList.remove("show"); setTimeout(() => { document.body.append(box); this.showing = false; }, 400); }, 3200);
         }
 
         show() {

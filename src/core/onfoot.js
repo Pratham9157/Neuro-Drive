@@ -44,10 +44,11 @@ NR.define(function (NR) {
         stepIn(jump) {
             const w = this.walker; if (!w) return false;
             if (!jump && Math.hypot(w.x - w.d.car.x, w.y - w.d.car.y) > REACH) return false;
-            this.walker = null; w.d.out = false; return true;
+            this.leaveCable(); this.walker = null; w.d.out = false; return true;
         },
         stepWalker() {
             const w = this.walker; if (!w) return;
+            if (this.stepPassenger()) return;
             const dt = NR.DT; w.px = w.x; w.py = w.y;
             w.yaw = NR.wrapAngle(w.yaw + w.turn * 2.3 * dt);
             const back = w.go < -0.1, v = Math.abs(w.go) < 0.1 ? 0 : (w.run ? RUN : STROLL) * Math.min(1, Math.abs(w.go));
@@ -72,7 +73,7 @@ NR.define(function (NR) {
         },
         /** The same, cars aside. */
         solidGround(x, y, was) {
-            const c = this.city, B = c.bounds, V = c.river;
+            const c = this.city, B = c.bounds, V = c.river; if (this.onCableWay(x, y) && !(was && this.onCableWay(was.x, was.y))) return false;
             for (const b of this.walls.concat(this.draw ? this.draw.walls : [])) if (Math.abs(x - b.x) < b.w / 2 + 0.3 && Math.abs(y - b.y) < b.h / 2 + 0.3) return false;
             for (const p of this.postsNear(x, y)) { const r = p.size / 2 + 0.25; if (Math.hypot(p.x - x, p.y - y) < r && !(was && Math.hypot(p.x - was.x, p.y - was.y) < r)) return false; }
             const print = this.footprint && this.footprint(x, y);

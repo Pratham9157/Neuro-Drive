@@ -633,3 +633,11 @@ test("only real Spotify and YouTube links become players", () => {
     for (const bad of ["javascript:alert(1)//youtube.com/?list=PLFgquLnL59al", "https://evil.com/?u=youtube.com/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ", 'https://youtube.com/watch?v="><script>a', "lofi beats"]) assert.equal(NR.youtubeEmbed(bad), null, bad);
     assert.ok(NR.spotifySample({ type: "playback_update", payload: { duration: 14887 } })); assert.ok(!NR.spotifySample({ type: "playback_update", payload: { duration: 187000 } })); assert.ok(!NR.spotifySample("x"));
 });
+
+test("a fine takes at most $100 and never more than there is", () => {
+    bank(false); const s = shelf(); let t = 0; const v = new NR.Vault(s, { now: () => t }); t = 900;
+    assert.equal(v.fine(100), 0); v.ride(250, 4); const had = v.cash; assert.ok(had > 100);
+    assert.equal(v.fine(1e9), 100); assert.equal(v.cash, had - 100); assert.equal(v.fine(-50), 0); assert.equal(v.fine(NaN), 0); assert.equal(v.cash, had - 100);
+    while (v.cash > 0) v.fine(100); assert.equal(v.cash, 0);
+    assert.equal(new NR.Vault(s).cash, 0);
+});

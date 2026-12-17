@@ -194,7 +194,8 @@
         }
 
         // ── Cameras ───────────────────────────────────────────────────────────
-        nextCamera() { this.mode = CAMERAS[(CAMERAS.indexOf(this.mode) + 1) % CAMERAS.length]; this.snap = true; return this.mode; }
+        nextCamera() { if (this.walker && this.walker.ride) { this.walker.outside = !this.walker.outside; this.snap = true; return this.mode; }   // in the cable car: inside or from outside
+            this.mode = CAMERAS[(CAMERAS.indexOf(this.mode) + 1) % CAMERAS.length]; this.snap = true; return this.mode; }
 
         moveCamera(dt, x, y, a, v, fast) {
             const town = this.inCity, h = this.baseH, t = this.tilt, hole = town && town.tunnel, near = (px, py, m) => !!hole && Math.abs(py - hole.y) < 9 && px > hole.x0 - m && px < hole.x1 + m;
@@ -281,10 +282,10 @@
                 return { fov: NR.clamp(2600 / Math.hypot(p.ship.x - p.x, p.ship.y - p.y), 30, 62), rate: 200, lookRate: 4 };
             }
             if (w) {
-                const far = this.mode === "cockpit" ? 0 : 4.6 * spin.zoom, up = NR.clamp(0.16 + spin.pitch, -0.35, 1.2), c = Math.cos(w.yaw), s = Math.sin(w.yaw);
-                if (!far) { want.set(w.x, w.h + 1.66, w.y); look.set(w.x + c * 20, w.h + 1.66 - Math.tan(up - 0.16) * 20, w.y + s * 20); return { fov: 66, rate: 60, lookRate: 60 }; }
+                const far = w.ride ? w.outside ? 9 * spin.zoom : 0 : this.mode === "cockpit" ? 0 : 4.6 * spin.zoom, up = NR.clamp(0.16 + spin.pitch, -0.35, 1.2), c = Math.cos(w.yaw), s = Math.sin(w.yaw);
+                if (!far) { want.set(w.x, w.h + 1.66, w.y); look.set(w.x + c * 20, w.h + 1.66 - Math.tan(up - 0.16) * 20, w.y + s * 20); return { fov: w.ride ? 72 : 66, rate: w.ride ? 1e3 : 60, lookRate: w.ride ? 1e3 : 60 }; }
                 // Pull in rather than look through a wall.
-                let m = 0.6; while (m < far && w.clear(w.x - c * Math.cos(up) * (m + 0.5), w.y - s * Math.cos(up) * (m + 0.5))) m += 0.4; m = Math.min(m, far);
+                let m = w.ride ? far : 0.6; while (m < far && w.clear(w.x - c * Math.cos(up) * (m + 0.5), w.y - s * Math.cos(up) * (m + 0.5))) m += 0.4; m = Math.min(m, far);
                 want.set(w.x - c * Math.cos(up) * m, w.h + 1.7 + Math.sin(up) * m, w.y - s * Math.cos(up) * m); look.set(w.x + c * 2, w.h + 1.6 - Math.sin(up) * 0.6, w.y + s * 2);
                 return { fov: 60, rate: 16, lookRate: 22 };
             }

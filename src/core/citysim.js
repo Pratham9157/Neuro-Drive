@@ -123,7 +123,7 @@ NR.define(function (NR) {
     class CitySim {
         constructor({ city, seed = 1, cars = 85, people = 150, grip = 1, school = false, jumpy = false }) {
             Object.assign(this, { city, grip, school, jumpy, net: null, feel: new Float64Array(NR.CITY_INPUTS.length), time: 0, tick: 0, rand: NR.rng(seed), events: [], drivers: [], cars: [], people: [], movers: [], player: null, near: [], honked: 0, claims: new Map(), closures: [], riders: [], shut: new Set(), walls: [], hazards: false, hazardAt: 25, walker: null, footprint: null, draw: null, posts: null, lamps: null, crews: [], real: false, help: true, watched: null, loose: [], wrecks: [], rescues: [], fallen: [], stains: [] });
-            this.draw = this.startBridge();
+            this.draw = this.startBridge(); this.cable = this.startCable();
             for (let i = 0; i < cars; i++) {
                 const roll = this.rand(), type = roll < 0.62 ? 0 : roll < 0.94 ? 1 : 2;
                 const c = { id: i, type, length: SIZES[type][0], width: SIZES[type][1], v0: this.rand.range(10.5, 14), vf: 8, acc: 0, stun: 0, wait: 0, signal: 0, rank: 0, see: { gap: SEE, gapV: 0, who: null, stop: SEE, why: "" }, x: 0, y: 0, a: 0 };
@@ -187,7 +187,7 @@ NR.define(function (NR) {
             }
             for (const p of this.people) if (p.road && !far(p)) check(p, p.hurt ? 1.7 : 0.6, 0.6, p.vf * 1.6, 1.45);
             for (const q of this.rescues) for (const m of q.staff) if (!far(m)) check(m, 0.6, 0.6, 0, 1.3);
-            if (this.walker && !far(this.walker)) check(this.walker, 0.6, 0.6, this.walker.vf * 1.2, 1.35);
+            if (this.walker && !this.walker.cabin && !far(this.walker)) check(this.walker, 0.6, 0.6, this.walker.vf * 1.2, 1.35);
             this.stopAhead(c, route, half, out);
         }
 
@@ -439,7 +439,7 @@ NR.define(function (NR) {
             for (const d of this.drivers) this.stepDriver(d);
             for (const c of this.loose.slice()) this.stepWreck(c);
             if (this.real) { this.stepRescues(); this.stepCasualties(); }
-            this.stepRiders(); this.stepCrews(); this.stepBridge(); this.stepWalker();
+            this.stepRiders(); this.stepCrews(); this.stepBridge(); this.stepWalker(); this.stepCable();
         }
     }
     Object.assign(NR, { CitySim, Driver });

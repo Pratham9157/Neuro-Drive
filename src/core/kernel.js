@@ -1,5 +1,5 @@
 /**
- * NeuroRacer kernel.
+ * NeuroCitySim kernel.
  *
  * Browsers refuse `import` and `new Worker(file)` on file:// pages, but this
  * project must keep working by double-clicking index.html. So each core module

@@ -195,7 +195,7 @@
                 if (d === sim.player) this.flair.update(dt, x, y, a, c);
                 if (dt > 0 && (d === sim.player || d === focus)) this.carEffects(x, y, a, c, dt);
                 const j = d.job;
-                if (d === sim.player && sim.walker) { const w = sim.walker, px = NR.lerp(w.px, w.x, k), py = NR.lerp(w.py, w.y, k); this.walker = this.walker || { turn: v => { const q = sim.walker; if (q) q.yaw += v; }, clear: (u, v) => sim.walkable(u, v) }; const high = sim.footing(px, py); Object.assign(this.walker, { x: px, y: py, yaw: w.yaw, h: this.walker.h === undefined ? high : NR.lerp(this.walker.h, high, Math.min(1, dt * 12)) }); if (d === focus && this.mode !== "cockpit" || d !== focus) waiting.push({ me: true, px, py, a: this.gaze ? Math.atan2(this.gaze.y - py, this.gaze.x - px) : w.a, walk: w.walk, vf: w.vf, point: !!this.gaze, h: this.walker.h - (sim.city.ground ? sim.city.ground(px, py) : 0) }); }
+                if (d === sim.player && sim.walker) { const w = sim.walker, px = NR.lerp(w.px, w.x, k), py = NR.lerp(w.py, w.y, k); this.walker = this.walker || { turn: v => { const q = sim.walker; if (q) q.yaw += v; }, clear: (u, v) => sim.walkable(u, v) }; const inside = !!w.cabin && w.rise > 0.6, high = w.cabin ? this.cityscape.hill.cable.feet(w, px, py, (1 - k) * NR.DT) : sim.footing(px, py); if (!inside) this.walker.outside = false; Object.assign(this.walker, { x: px, y: py, yaw: w.yaw, ride: inside, h: this.walker.h === undefined || w.cabin ? high : NR.lerp(this.walker.h, high, Math.min(1, dt * 12)) }); if (d !== focus || (inside ? this.walker.outside || this.gaze : this.mode !== "cockpit")) waiting.push({ me: true, px, py, a: this.gaze ? Math.atan2(this.gaze.y - py, this.gaze.x - px) : w.a, walk: w.walk, vf: w.vf, point: !!this.gaze, h: this.walker.h - (sim.city.ground ? sim.city.ground(px, py) : 0) }); }
                 if (j && j.state === "pickup" && !j.boarding) waiting.push({ look: j.look, px: j.at.px, py: j.at.py, a: Math.atan2(y - j.at.py, x - j.at.px), near: Math.hypot(x - j.at.px, y - j.at.py) < 45 });
                 // On a tour they step out and look at the sight, then wave when they want to go.
                 if (j && j.state === "visit") waiting.push({ look: j.look, px: j.at.px, py: j.at.py, a: Math.atan2(j.sight.y - j.at.py, j.sight.x - j.at.px), near: j.lost });
@@ -204,7 +204,7 @@
             const strolling = this.walker; if (focus !== sim.player) this.walker = null;   // watching another car meanwhile
             this.baseH = pose.h; this.tilt = pose.tilt;
             const river = this.cityscape.river, beast = river.up > 0.35 ? { x: river.beast.position.x, y: river.beast.position.z } : null; if (this.gaze) this.gaze.t += dt;
-            this.crowd.update(sim, k, this.rain, waiting, this.watchers, time, beast); this.drawBubbles(dt);
+            this.cityscape.hill.cable.draw(sim, k, time, this.camera.position); this.crowd.update(sim, k, this.rain, waiting, this.watchers, time, beast); this.drawBubbles(dt);
             const was = this.sight; this.sight = focus.job && focus.job.state === "visit" && !focus.job.lost ? focus.job.sight : focus.roam && focus.parkedAt || null; this.sightAt = this.sight && (focus.job ? focus.job.at : this.sight.near || this.sight.at);
             if (this.sight !== was) Object.assign(this.turn, { yaw: 0, pitch: 0, zoom: 1, used: false });
             if (this.sight && this.sight.id === "monster") this.cityscape.river.call();

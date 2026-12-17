@@ -161,6 +161,8 @@
             k.spent += q.price; k.owned.push(id); k.on[q.slot] = id; if (id === "lumen") this.#best("lumen", 1); this.#honour(); this.#save();
             return true;
         }
+        /** A fine, at most NR.LINE_FINE and never more than there is. Returns what was taken. */
+        fine(n) { const k = this.#k, take = min(NR.clamp(+n || 0, 0, 100), max(0, k.earned - k.spent)); k.spent += take; this.#save(); return take; }
         wear(id, on) { const q = item(id), k = this.#k; if (!q || !k.owned.includes(id)) return; if (on) k.on[q.slot] = id; else if (k.on[q.slot] === id) delete k.on[q.slot]; this.#honour(); this.#save(); }
         /** Note a sight. True the first time. */
         see(id) { if (this.#k.seen.includes(id)) return false; this.#k.seen.push(String(id)); this.#save(); return true; }

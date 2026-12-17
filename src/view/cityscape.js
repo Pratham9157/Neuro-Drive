@@ -326,7 +326,7 @@
 
         /** draw: the state of the bridge that opens (core/drawbridge.js). */
         animate(dt, time, hour, draw) {
-            this.sights.animate(time, hour); this.river.animate(time, draw); this.hill.animate(time); this.waveT.value = time % 2000;
+            this.sights.animate(time, hour); this.river.animate(time, draw); this.waveT.value = time % 2000;
             for (const [t, i] of this.wheelGlint) this.river.glints.set(i, this.wheelAt[0] + Math.cos(t + time * 0.05) * this.wheelAt[2], this.wheelAt[2] + 5 + Math.sin(t + time * 0.05) * this.wheelAt[2], this.wheelAt[1]);
             this.updateSignals(time);
             this.net.rotation.y = time * 0.25;

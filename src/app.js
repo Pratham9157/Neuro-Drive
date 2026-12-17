@@ -26,7 +26,7 @@
         console.error(err);
         const p = document.createElement("p"), a = document.createElement("a");
         p.className = "no-gl"; a.href = "classic/index.html"; a.textContent = "the classic 2D version";
-        p.append("NeuroRacer needs WebGL 2, which this browser has turned off or does not support. Try turning on hardware acceleration, or open ", a, "."); document.body.replaceChildren(p);
+        p.append("NeuroCitySim needs WebGL 2, which this browser has turned off or does not support. Try turning on hardware acceleration, or open ", a, "."); document.body.replaceChildren(p);
         return;
     }
     const colors = new NR.SpeciesColors(), sound = new NR.Sound(), brainView = new NR.BrainView($("brain"));
@@ -404,7 +404,8 @@
 
     addEventListener("keydown", e => {
         if (document.body.classList.contains("titled")) {
-            if (/^(Tab|Shift|Control|Alt|Meta)/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.key) || (e.target.dataset && e.target.dataset.start && /^(Enter| )$/.test(e.key))) return;
+            if (document.querySelector("dialog[open]")) return;
+            if (/^(Tab|Shift|Control|Alt|Meta)/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.key) || (e.target.tagName === "BUTTON" && /^(Enter| )$/.test(e.key))) return;
             e.preventDefault(); return begin(settings.mode);
         }
         if (document.querySelector("dialog[open]") || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -412,6 +413,7 @@
         keys.add(e.code);
         if (e.repeat) return;
         if (e.code === "KeyC") nextCamera();
+        if (e.code === "KeyK") return guide.open();
         if (mode === "city") {
             city.key(e.code);
             if (e.code === "BracketLeft") $("handleCityLeft").click();
@@ -468,6 +470,11 @@
     for (const [id, key] of [["handleLeft", "left"], ["handleRight", "right"], ["mapBtn", "map"], ["handleCityLeft", "cityLeft"], ["handleCityRight", "cityRight"], ["cityMapBtn", "cityMap"]]) $(id).onclick = () => { settings[key] = !settings[key]; saveSettings(); layout(); };
     layout();
     $("helpBtn").onclick = () => $("helpDlg").showModal();
+    let keysStopped = false;                                       // the list of keys stopped the race, so closing it starts it again
+    const guide = new NR.KeyGuide({ store, mode: () => document.body.classList.contains("titled") ? settings.mode : mode, pause: on => {
+        if (on) { keysStopped = mode === "race" && !!race && !racePaused; if (keysStopped) racePaused = true; }
+        else if (keysStopped) { keysStopped = racePaused = false; keys.clear(); }
+    } });
 
     const showHour = (hour = settings.hour) => { const h = Math.floor(hour), m = Math.floor(hour % 1 * 60); $("hourOut").textContent = `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`; view.hour = hour; if (document.activeElement !== $("hour")) $("hour").value = hour; };
     $("hour").oninput = e => { settings.hour = +e.target.value; city.hour = null; showHour(); };
@@ -494,16 +501,16 @@
         const s = saved();
         if (!s) return toast("No brain to export yet. Let one generation finish.");
         const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "NeuroRacer", track: trackDef.name, ...s })], { type: "application/json" }));
-        a.download = `neuroracer-${trackDef.id}-gen${s.gen}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "NeuroCitySim", track: trackDef.name, ...s })], { type: "application/json" }));
+        a.download = `neurocitysim-${trackDef.id}-gen${s.gen}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
     $("importBtn").onclick = () => $("importFile").click();
     $("importFile").onchange = async e => {
         const f = e.target.files[0]; e.target.value = "";
         if (!f) return;
-        if (f.size > 2e6) return toast("That file is too big to be a NeuroRacer brain.");
+        if (f.size > 2e6) return toast("That file is too big to be a NeuroCitySim brain.");
         let d = null; try { d = JSON.parse(await f.text()); } catch { /* reported below */ }
-        if (!d || !NR.validGenome(d.genome)) return toast("That file is not a NeuroRacer brain.");
+        if (!d || !NR.validGenome(d.genome)) return toast("That file is not a NeuroCitySim brain.");
         train([d.genome]); toast("Brain imported. The new population descends from it.");
     };
 

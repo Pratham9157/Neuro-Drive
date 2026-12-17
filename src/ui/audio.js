@@ -187,8 +187,22 @@ NR.Sound = class {
     bell(near = 1) { if (this.ctx && this.on && near > 0.05) for (let i = 0; i < 8; i++) this.tone("triangle", i % 2 ? 880 : 1046, i % 2 ? 870 : 1036, 0.22 * near, 0.35, i * 0.42); }
     /** A steel pole coming down. */
     clang(near = 1) { if (!this.ctx || !this.on || near < 0.05) return; for (const t of [0.9, 1.08]) { for (const hz of [287, 611, 1043]) this.tone("triangle", hz, hz * 0.985, 0.2 * near * (t > 1 ? 0.4 : 1), 0.7, t); this.burst("lowpass", 900, 0.8, 0.5 * near, 0.15, t); } }
-    /** A ship's horn, far too deep for a car. */
-    horn(near = 1) { if (this.ctx && this.on && near > 0.05) for (const hz of [98, 123, 147]) this.tone("sawtooth", hz, hz * 0.97, 0.16 * near, 1.8); }
+    /** A ship's horn, far too deep for a car: a low chord that swells, holds for `len` seconds and rolls away over the water. */
+    horn(near = 1, len = 1.8, delay = 0) {
+        if (!this.ctx || !this.on || near < 0.03) return;
+        const ctx = this.ctx, t = ctx.currentTime + delay, f = ctx.createBiquadFilter(), g = ctx.createGain(), end = t + len;
+        f.type = "lowpass"; f.Q.value = 0.8; f.frequency.setValueAtTime(260, t); f.frequency.linearRampToValueAtTime(950, t + 0.25); f.frequency.setValueAtTime(950, end); f.frequency.linearRampToValueAtTime(300, end + 0.35);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3 * near, t + 0.16); g.gain.setValueAtTime(0.3 * near, end); g.gain.exponentialRampToValueAtTime(0.0001, end + 0.4);
+        for (const hz of [87.3, 87.9, 110, 131.2]) { const o = ctx.createOscillator(); o.type = "sawtooth"; o.frequency.setValueAtTime(hz * 0.955, t); o.frequency.exponentialRampToValueAtTime(hz, t + 0.2); o.frequency.setValueAtTime(hz, end); o.frequency.exponentialRampToValueAtTime(hz * 0.95, end + 0.4); o.connect(f); o.start(t); o.stop(end + 0.45); }
+        f.connect(g); g.connect(this.fx); g.connect(this.cavern);
+    }
+    /** Money coming in: the drawer, two bright bells, and coins. */
+    cash() {
+        if (!this.ctx || !this.on) return;
+        this.burst("bandpass", 1700, 1.5, 0.35, 0.05); this.burst("lowpass", 500, 1, 0.3, 0.08, 0.03);
+        [[1568, 0.1], [2093, 0.19]].forEach(([hz, at]) => { for (const [k, v, len] of [[1, 0.16, 0.75], [2.01, 0.07, 0.5], [2.99, 0.035, 0.3]]) this.tone("sine", hz * k, hz * k * 0.998, v, len, at); });
+        for (let i = 0; i < 6; i++) { const hz = 3600 + Math.random() * 2400; this.tone("sine", hz, hz, 0.035, 0.1, 0.34 + i * 0.06 + Math.random() * 0.03); }
+    }
     /** A camera: two quick clicks. */
     shutter() { if (this.ctx && this.on) { this.burst("highpass", 2600, 1, 0.5, 0.04); this.burst("bandpass", 1500, 2, 0.5, 0.06, 0.09); } }
     step() { if (this.ctx && this.on) this.burst("lowpass", 500 + Math.random() * 250, 1, 0.12, 0.06); }

@@ -42,8 +42,20 @@
             sign(k, "CLOUD CAFÉ", 6.5, -1, 3.5, 5.6);
         },
         cable(k) {
-            k.box(13, 0.6, 9, CONCRETE, 0, -0.2, 0); k.box(12, 4.4, 1, 0x3f6f78, 0, 0.2, 3.6); for (const s of [-1, 1]) k.box(0.5, 6, 8.4, 0x3f6f78, s * 6, 0.2, 0);
-            k.box(14, 0.5, 10.5, 0xeceae2, 0, 6.2, 0, { rx: 0.08 }); k.box(9, 1.5, 0.1, WARM, 0, 1.7, 4.12, { glow: 1 }); sign(k, "CABLE CAR", 7, 0, 5.3, 5.5);
+            // Open at the sides. Local x is across the cables (the line waits at x = 4.75, people get out at -4.75), +z is the road.
+            const TEAL = 0x3f6f78, CREAM = 0xf1ece0;
+            k.box(13.2, 1.6, 15, CONCRETE, 0, -1.45, -2);
+            for (const s of [-1, 1]) {
+                for (const z of [-8.9, -3.9, 5]) k.box(0.4, 6.3, 0.4, TEAL, s * 6.2, 0.1, z);
+                for (const [a, b] of s > 0 ? [[-9.2, -3.9], [0.1, 5.2]] : [[-9.2, -6.6], [-2, 5.2]]) { for (const h of [0.75, 1.15]) k.box(0.07, 0.07, b - a, STEEL, s * 3.85, h, (a + b) / 2); for (let z = a; z <= b + 0.01; z += (b - a) / 3) k.box(0.1, 1.1, 0.1, STEEL, s * 3.85, 0.15, z); }
+                k.box(2.4, 0.07, 0.07, STEEL, s * 5, 1.15, -9.2); k.box(2.4, 0.07, 0.07, STEEL, s * 5, 0.75, -9.2);
+                k.box(0.07, 0.07, 14.2, STEEL, s * 6.4, 1.15, -2.1); k.box(0.07, 0.07, 14.2, STEEL, s * 6.4, 0.75, -2.1);
+                k.box(0.2, 0.03, 3.8, 0xe8b93a, s * 3.85, 0.14, s > 0 ? -1.9 : -4.3);
+            }
+            for (const h of [0.75, 1.15]) k.box(7.7, 0.07, 0.07, STEEL, 0, h, 5.2);
+            for (let i = 0; i < 5; i++) k.box(0.7, 0.03, 0.12, 0xe8b93a, 4.75, 0.14, -0.7 + i * 1.05);
+            k.box(14.4, 0.45, 16.4, CREAM, 0, 6.4, -2); k.box(14.6, 0.5, 0.2, RED, 0, 6.4, 6.25); for (const s of [-1, 1]) k.box(0.5, 0.1, 12, WARM, s * 4.8, 6.3, -2, { glow: 1 });
+            sign(k, "CABLE CAR", 7, 0, 7.6, 6.4);
         },
         view(k) {
             k.box(15, 0.35, 13, WOOD, 0, -0.2, -2); for (let x = -7; x <= 7; x += 3.5) k.bar([x, -0.2, -8], [x, -7, -2], 0.22, DARKWOOD);
@@ -74,13 +86,13 @@
     NR.Mountain = class extends T.Group {
         constructor(city, scape) {
             super();
-            this.city = city; this.rand = NR.rng(23); this.moving = [];
+            this.city = city; this.rand = NR.rng(23);
             [this.climb, this.loop] = city.roads;
             this.night = { value: 0 };
             this.mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide });
             this.mat.onBeforeCompile = s => { s.uniforms.night = this.night; s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float night;").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.55)*night*.16;"); };
             this.glowMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
-            this.rock(); this.road(scape); this.tunnel(); this.station(); this.cableCar(); this.forest();
+            this.rock(); this.road(scape); this.tunnel(); this.cableCar(); this.station(); this.forest();
             const { x, y } = city.station.find(q => q.id === "view"), r = NR.rng(6);
             /** People who only stand about at the viewpoint. cityview.js draws them with the crowd. */
             this.tourists = Array.from({ length: 9 }, (_, i) => ({ px: x - 6.2 + (i % 3) * 1.1 + r() * 0.6, py: y - 6 + i * 1.4, a: PI + r.range(-0.5, 0.5), near: i === 3 }));
@@ -196,27 +208,17 @@
             this.signMat = new T.MeshBasicMaterial({ map: tex }); this.add(new T.Mesh(T.mergeGeometries(geos), this.signMat)); signs.length = 0;
         }
 
-        cableCar() {
-            const q = this.city.station.find(s => s.id === "cable"), h = this.city.summit.h, a = [q.x - 4, h + 5.6, q.y], b = [this.city.hillBox.x0 + 2, 7, q.y], k = new NR.Kit();
-            const P = (u, o) => [lerp(a[0], b[0], u), lerp(a[1], b[1], u) - Math.sin(u * PI) * 3, a[2] + o];
-            k.box(7, 6.6, 8, 0x3f6f78, b[0], 0, b[2]); k.box(8, 0.4, 9.4, 0xeceae2, b[0], 6.6, b[2]); k.box(0.1, 1.6, 6, WARM, b[0] - 3.55, 2.4, b[2], { glow: 1 });
-            for (const o of [-2.4, 2.4]) for (let i = 0; i < 14; i++) k.bar(P(i / 14, o), P((i + 1) / 14, o), 0.05, DARK, 4);
-            this.put(k);
-            for (const o of [-2.4, 2.4]) {
-                const c = new NR.Kit(); c.box(2.8, 2.3, 1.9, RED, 0, -4.2, 0); c.box(2.9, 1, 1.96, WARM, 0, -3.2, 0, { glow: 1 }); c.box(3, 0.18, 2.1, 0xeceae2, 0, -1.9, 0); c.bar([0, -1.8, 0], [0, 0.1, 0], 0.07, DARK); c.box(1, 0.2, 0.25, DARK, 0, 0, 0);
-                const g = this.put(c, new T.Group()); this.add(g);
-                this.moving.push(t => { const w = (t / 46 + (o > 0 ? 1 : 0)) % 2, u = smooth(0.06, 0.94, w < 1 ? w : 2 - w); g.position.set(...P(u, o)); g.rotation.z = Math.sin(t * 1.1 + o) * 0.02; });
-            }
-        }
+        cableCar() { this.add(this.cable = new NR.Cableway(this.city, this, sign)); }
 
         forest() {
-            const r = this.rand, b = this.city.hillBox, pines = [], rocks = [], c = this.city, t = c.tunnel, v = c.station.find(q => q.id === "view");
+            const r = this.rand, b = this.city.hillBox, pines = [], rocks = [], c = this.city, t = c.tunnel, v = c.station.find(q => q.id === "view"), way = c.cableway();
             for (let i = 0; i < 5200 && pines.length < 1250; i++) {
                 const x = r.range(b.x0 + 8, b.x1 - 60), y = r.range(b.y0 + 20, b.y1 - 20), h = c.terrain(x, y), q = c.roadAt(x, y);
                 if (h < 1.2 || h > 138) continue;
                 if (q && Math.abs(q.d) < q.road.wall + 3.5 && !c.inTunnel(x, y)) continue;
                 if (Math.abs(y - t.y) < 18 && (Math.abs(x - t.x0) < 16 || Math.abs(x - t.x1) < 16) || c.station.some(s => Math.hypot(s.x - x, s.y - y) < s.size + 6 || s.id === "chalets" && Math.abs(s.x - x) < 42 && Math.abs(s.y - y) < 12)) continue;
                 if (x < v.x && x > v.x - 45 && Math.abs(y - v.y) < 38 && h > 55) continue;   // nothing in front of the viewpoint
+                if (Math.abs(y - way.q.y) < 8 && x < way.q.x && h + 16 > way.height(x)) continue;   // nor in the way of the cable car
                 const steep = Math.hypot(c.terrain(x + 3, y) - h, c.terrain(x, y + 3) - h) / 3;
                 if (steep < 0.95 && r() < 0.9) pines.push([x, h - 0.3, y, r.range(0.75, 1.5), r() * 6]); else if (rocks.length < 260) rocks.push([x, h, y, r.range(0.6, 2.6), r() * 6]);
             }
@@ -232,7 +234,6 @@
             tree.count = trunk.count = pines.length; stone.count = rocks.length; tree.castShadow = true; this.add(tree, trunk, stone);
         }
 
-        animate(time) { for (const f of this.moving) f(time); }
         light(lamps, wet) { this.lampSet(lamps, wet); this.night.value = lamps; this.glowMat.color.setScalar(0.5 + lamps * 1.2); this.signMat.color.setScalar(0.6 + lamps * 0.7); this.mat.roughness = wet ? 0.45 : 0.8; }
     };
 })();

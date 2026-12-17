@@ -1,12 +1,94 @@
-# NeuroRacer
+# NeuroCitySim
+
+**Train AI drivers. Race them. Then take on the city.**
 
 Watch a crowd of cars teach themselves to drive in a 3D city, see why they make each decision, then race the best one yourself.
 
 Every part of the AI is written from scratch in plain JavaScript: the neural networks, the evolution, the sensors and the physics. Three.js draws the picture and does nothing else.
 
-## Run it
+**[Play it in your browser](https://neurocitysim.vercel.app)**. No install, no account. It wants a computer with a keyboard.
 
-Double-click `index.html`. There is nothing to install and it works offline. You need a browser with WebGL 2, such as a current Chrome, Edge or Firefox.
+| Mode | What you do there |
+|---|---|
+| **Train** | Watch 150 cars go from crashing into walls to driving full laps, and see why they steer the way they do |
+| **Race** | Drive against the brains that came out of it, including your own |
+| **City** | Run a taxi, let a brain drive it, see the sights, climb the mountain, wait for the bridge, ride the cable car, get out and walk |
+
+## Start here
+
+1. Open the game and choose **City**. The taxi is already driving itself.
+2. Press `W` to take the wheel, and `T` to hand it back.
+3. Press `K` at any time for the list of keys, or click **Keys** at the top.
+
+## Run it on your computer
+
+Download the folder and double-click `index.html`. There is nothing to install and it works offline. You need a browser with WebGL 2, such as a current Chrome, Edge or Firefox.
+
+## Keys and shortcuts
+
+The same list is in the game: press `K`.
+
+**Everywhere**
+
+| Key | Does |
+|---|---|
+| `K` | List of keys |
+| `C` | Change the camera |
+| `H` | Hide everything on screen (Train and City) |
+| `[` `]` | Left and right panel (Train and City) |
+
+**Train**
+
+| Key | Does |
+|---|---|
+| `Space` | Pause or carry on |
+| `N` | Skip to the next generation |
+| `B` | Sensor beams |
+| `M` | Corner map |
+
+**Race**
+
+| Key | Gamepad | Does |
+|---|---|---|
+| `W A S D` or arrows | Left stick, `RT`, `LT` | Steer, accelerate, brake |
+| `Space` | `B` | Handbrake |
+| `Shift` | `A` | Nitro |
+| `R` | | Back on the road |
+| `P` or `Esc` | | Pause |
+
+**City, driving**
+
+| Key | Does |
+|---|---|
+| `W A S D` or arrows | Drive. Takes the wheel from the autopilot |
+| `Space` | Handbrake |
+| `T` | Autopilot on or off |
+| `R` | Back on the road |
+| `1` `2` `3` | Take another ride request |
+| `E` | Get out of the stopped taxi, or back in |
+| `V` | Car vision: see what the brain sees |
+| `F` | Watch the next robotaxi |
+| `P` or `Esc` | Pause |
+
+**City, on foot**
+
+| Key | Does |
+|---|---|
+| `W A S D` | Walk |
+| `Shift` | Run |
+| Drag, scroll | Look around, closer or further away (also from the car) |
+| `R` | Jump back to the taxi |
+| `E` at the cable car | Join the line. At the front it pushes in, which costs $100 |
+| `C` in the cable car | See it from inside or from outside |
+
+**City, windows**
+
+| Key | Does |
+|---|---|
+| `M` | Big map. Click a sight to be driven there |
+| `G` | Garage |
+| `B` | Picture book |
+| `J` / `N` | Music / next song |
 
 ## Train
 
@@ -25,19 +107,6 @@ Double-click `index.html`. There is nothing to install and it works offline. You
 
 Race Rookie, Pro and Ace, which are snapshots of one evolution run at different ages, plus your own trained AI. Everyone has the same car and physics. Blue canisters on the road refill nitro; drifting, slipstreaming and near misses add a little. Your best run comes back as a ghost.
 
-| Key | Race | Train |
-|---|---|---|
-| `W A S D` / arrows | Drive | |
-| `Space` | Handbrake | Pause |
-| `Shift` | Nitro | |
-| `R` | Back on the road | |
-| `C` | Camera | Camera |
-| `B` / `N` / `M` | | Sensors / next generation / map (Train) |
-| `[` / `]` / `H` | | Left panel / right panel / hide everything |
-| `Esc` | Pause | |
-
-Standard gamepads work too.
-
 ## City
 
 A living city with 92 everyday cars, and people who wait, cross and jump clear. You run a taxi in it, and so do six robotaxis. Each one is a small evolved brain.
@@ -50,6 +119,7 @@ A living city with 92 everyday cars, and people who wait, cross and jump clear. 
 - **Traffic learns too.** The 92 everyday cars use an evolved brain for their pedals. Once yours beats the Graduate and passes a road test with 85 copies of itself, every car in the city switches to it.
 - **Explore.** Goes off duty: no requests, drive anywhere. Stop near a sight to look at it.
 - **Get out and walk.** Stop and press `E`. `W A S D` to walk, `Shift` to run, drag to look around. Walk up to the sights, along the piers or over the bridges. `R` jumps back to the taxi.
+- **The cable car.** Park at the hill station, join the back of the line and ride over the cliff and the river to the old town and back. You look around from inside, other people ride along, and you get out where you got in. The line moves on within 20 seconds. Push in and everybody shouts, and it costs you $100.
 - **The river.** Four bridges cross it: an old stone one, an iron arch, a red suspension bridge and the Harbour Bridge, which opens in the middle for a tall ship. Its gates close, it waits until nobody is left on it, lifts, and comes down again. Boats and yachts sail past, and at night the city lights reflect in the water. Drive along the river near the Monster Lookout and something may surface: your taxi stops, people point, and it roars. Something else floats near one of the bridges that fans of the original project will recognise. Spotting either pays a one-time reward.
 - **The mountain.** Cross the Harbour Bridge, go through the tunnel and climb the hairpins to the hill station, 96 m up. People ask for rides up there and back down, and the Summit Viewpoint looks over the whole city.
 - **People.** Passengers walk to the car, open the door and get in, then get out and walk away. Anyone you nearly hit at low speed shouts at you.
@@ -59,24 +129,12 @@ A living city with 92 everyday cars, and people who wait, cross and jump clear. 
 - **Trees and lamps are solid.** A tree stops you. A street lamp breaks and falls over; a crew with a crane arrives, closes the road, and mends it in about 20 seconds.
 - **Closed streets.** Police, roadworks and burst pipes close a street for a minute or two, and routes change to go round it.
 - **Picture book.** Stop at a sight, or walk up to it, and its photo goes on a page of your book. The first photo of each of the 16 places pays. `Take me there` on an empty page sends the autopilot.
-- **Achievements.** 74 of them, for rides, ratings, long runs, sights, walking, mischief, training and racing. Each pays a little taxi money. The Awards button at the top lists them.
+- **Achievements.** 76 of them, for rides, ratings, long runs, sights, walking, mischief, training and racing. Each pays a little taxi money. The Awards button at the top lists them.
 - **Garage.** Spend your fares on paint, exhaust flames, underglow, snowfall, northern lights, or a floodlit mountain, and more. Looks only. Money and items are saved in your browser, signed, so an edited save is thrown out and the last real one comes back.
 - **Music.** Press `J`. Pick a station or search for free full-length songs from [Audius](https://audius.co), paste a Spotify or YouTube link, or play your own files. Spotify only plays whole songs if this browser is logged in to Spotify Premium; otherwise it sends short samples. YouTube links work once the game is on a website, not from a double-clicked file. This is the only part that needs the internet.
 - **Rides or tours.** Choose at the top of the taxi panel: normal rides, a short tour of 5 sights, or the grand tour of all 16: a waving robot statue, a rocket, a working clock tower, a stadium, hot-air balloons and more. Your passenger gets out at each one. Wait nearby until they say they are ready; drive off and you have to go back for them.
 - **Finding your way.** The corner map follows the taxi. Press `M` for the big map with every street, bridge and sight named; click a sight to be driven there. Boards before junctions point to the mountain and the nearest sights.
 - **Fares.** After each ride a receipt shows the fare, the tip, the time and what cost you stars. Red lights, bumps and scaring people cost stars, and stars decide the tip.
-
-| Key | City |
-|---|---|
-| `W A S D` / arrows, `Space` | Drive, handbrake |
-| `T` | Autopilot on or off |
-| `V` / `F` / `C` | Car vision / next car / camera |
-| `R` | Back to the road |
-| `P` | Pause |
-| `1` `2` `3` | Take another ride request |
-| `G` / `B` | Garage / picture book |
-| `J` / `N` | Music / next song |
-| `M`, `[`, `]`, `H` | Map, left panel, right panel, hide everything |
 
 ## Tracks
 
@@ -103,6 +161,7 @@ src/core/      The engine. No browser code, so it runs in the page, a worker and
   outskirts.js   East of the old town: river, bridges, mountain road, hill station
   drawbridge.js  The bridge that opens, its gates and its ship
   onfoot.js      Explore mode, walking
+  cableway.js    The cable car, the people in line and riding in it
   crew.js        Solid trees and lamps, and the crew that mends lamps
   crash.js       Cars thrown about and rolled over
   footpath.js    How people find their way round cars
@@ -113,7 +172,7 @@ src/core/      The engine. No browser code, so it runs in the page, a worker and
   cityschool.js  City evolution and the driving test
   worker.js      Message loop around the trainer and the school
 src/view/      Three.js scene: car models, sky and weather, city, sights, cameras, effects
-src/ui/        Money and saves (vault.js), achievements and picture book, garage, charts, brain view, track editor, sound, city music, the City tab
+src/ui/        Money and saves (vault.js), achievements and picture book, garage, charts, brain view, track editor, sound, city music, the list of keys, the City tab
 src/data/      Pre-trained brains, written by the two training tools
 src/app.js     Ties it together
 classic/       The original 2D version, unchanged

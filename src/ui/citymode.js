@@ -9,6 +9,7 @@
     const dist = m => m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.max(0, Math.round(m / 10) * 10) + " m", money = v => "$" + v.toFixed(2), clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
     const ANGRY = ["HEY!", "Watch it!", "Slow down!", "I\u2019m walking here!", "Are you blind?!", "Learn to drive!"], SCARED = ["AAAH!", "WHOA!", "HEY!!", "Are you crazy?!"];
     const HELP = ["Call an ambulance!", "Oh no!", "Somebody help!", "Are they breathing?!"];
+    const PUSHED = ["HEY! There\u2019s a line!", "Back of the line!", "We were here first!", "How rude!", "Unbelievable!"];
     const LOOK = ["LOOK!", "What IS that?!", "It\u2019s real!", "Over there!"], BEAST_REST = 240;
     const FLEET = 6, AGES = { newborn: "Newborn", learner: "Learner", graduate: "Graduate", mine: "Yours" };
 
@@ -193,8 +194,24 @@
             if (!sim.walker) {
                 if (!sim.stepOut(me)) return this.callout(Math.abs(me.car.vf) > 1.2 ? "Stop the car first. Space is the handbrake" : "No room to get out here");
                 this.sound.door(true); this.callout("W A S D to walk, drag to look, Shift to run", 3200);
-            } else if (sim.stepIn()) { this.sound.door(true); this.view.snap = true; }
+            } else if (sim.walker.cabin) this.callout("The cabin goes round and brings you back here", 2600);
+            else if (sim.walker.queue) { sim.leaveCable(); this.callout("You left the line"); }
+            else if (this.join()) return;
+            else if (sim.stepIn()) { this.sound.door(true); this.view.snap = true; }
             else this.callout("Walk up to your taxi to get in, or press R to jump back", 2600);
+        }
+
+        /** E near the cable car: get in line, or push in and pay for it. False when there is nothing to do there. */
+        join() {
+            const at = this.sim.joinCable(); if (at !== "line" && at !== "push") return false;
+            if (at === "line") { const n = this.sim.cable.line.length - 1; this.callout(n ? `In line. ${n} ahead of you` : "First in line", 2600); this.sound.chime([587, 740]); return true; }
+            const paid = this.vault.fine(NR.LINE_FINE); this.vault.note("pushedin"); this.showCareer(); this.sound.chime([330, 247, 185]);
+            this.callout(paid ? `You pushed in. Fine: −${money(paid)}` : "You pushed in, and cannot even pay the fine", 3600); return true;
+        }
+        /** Tells a walker by the cable car what E does there. */
+        tipCable() {
+            const at = this.sim.cableSpot(), was = this.cableTip; this.cableTip = at; if (!at || was) return;
+            this.toast("Cable car: go to the back of the line and press E. Pushing in at the front costs $100.");
         }
 
         // ── The monster ───────────────────────────────────────────────────────
@@ -216,6 +233,14 @@
             }
             if (g.t > 7.8) this.endGaze();
         }
+
+        /** The ship blows its horn, heard far over the water. blasts: how long each one lasts. */
+        shipHorn(blasts) {
+            const s = this.sim.shipAt(), c = this.sim.walker || this.focus.car, near = NR.clamp(1 - Math.hypot(s.x - c.x, s.y - c.y) / 420, 0, 1) ** 1.6; let t = 0;
+            for (const len of blasts) { this.sound.horn(near, len, t); t += len + 0.45; }
+        }
+        /** Two short blasts as it passes between the raised halves of the road. */
+        shipPassing() { const q = this.sim.draw; if (q && q.phase === "open" && !this.hooted && Math.abs(this.sim.shipAt().y - q.y) < 12) { this.hooted = true; this.shipHorn([0.7, 1.5]); } }
 
         /** Stopped at the gate, the view moves out over the water and follows the ship through the bridge. Any driving key brings it back. */
         watchShip(input) {
@@ -240,7 +265,7 @@
             if (!tour && j.par) rows.push(j.time <= j.par ? row("On time", `${clock(j.par - j.time)} to spare`) : row("Late", `by ${clock(j.time - j.par)}`, "bad"));
             $("receiptRows").replaceChildren(...rows);
             text("receiptNote", j.notes.length ? `Lost stars for: ${j.notes.join(", ")}` : "Nothing to complain about. Perfect ride!"); $("receiptNote").classList.toggle("bad", j.notes.length > 0);
-            box.classList.add("show"); this.receiptT = setTimeout(() => this.receipt(null), 7500);
+            box.classList.add("show"); this.receiptT = setTimeout(() => this.receipt(null), 3700);
         }
 
         /** Take another of the waiting requests instead. */
@@ -252,7 +277,7 @@
             const sim = this.sim, me = this.me;
             if (!this.paused && !(document.querySelector("dialog[open]") && !me.auto)) {   // wait for someone who is driving and shopping
                 const w = sim.walker; if (w) { const still = !!this.view.gaze; w.go = still ? 0 : input.throttle; w.turn = still ? 0 : input.steer; w.run = input.nitro; if (Math.floor(w.walk / 0.8) !== this.strode) { this.strode = Math.floor(w.walk / 0.8); this.sound.step(); } }
-                this.gazing(); this.watchShip(input);
+                this.gazing(); this.tipCable(); this.watchShip(input); this.shipPassing();
                 if (!w && me.auto && (input.handbrake || Math.abs(input.steer) > 0.3 || Math.abs(input.throttle) > 0.3)) { if (this.focus !== me) this.watch(0); this.setAuto(false); }
                 // Full throttle is far too much for a street, so the pedals are softer here than on the track.
                 if (w) Object.assign(me.input, { steer: 0, throttle: 0, handbrake: true });
@@ -326,6 +351,10 @@
             if (e.type === "fixed" && near > 0.35) { this.vault.note("mended"); this.callout("Street lamp mended. The road is open", 2400); this.sound.chime([523, 784]); }
             if (e.type === "red") fault(1, "ran a red light", "Red light");
             if (e.type === "scare") { fault(1, "scared someone", "Watch out for people"); this.shout(e, near, SCARED); }
+            if (e.type === "pushin") e.people.slice(0, 4).forEach((p, i) => setTimeout(() => { this.view.say(p, PUSHED[(i + Math.floor(this.sim.time)) % PUSHED.length]); this.sound.shout(0.8); }, i * 380));
+            if (e.type === "aboard") { this.callout("Off we go. Drag to look around, C for outside", 3600); this.sound.door(true); }
+            if (e.type === "landed") { this.vault.note("cablerides"); this.callout("Back at the top. Your taxi is where you left it", 3200); this.sound.chime([659, 784]); }
+            if (e.type === "unqueue") this.callout("You left the line");
             if (e.type === "shout") { this.shout(e, near, ANGRY); if (mine && !this.me.auto) this.vault.note("shouts"); }
             if (e.type === "honk") this.sound.honk(near);
             if (e.type === "reset" && mine) this.callout(d.helped > 0 ? "Safety driver helping out" : "Towed back to its lane");
@@ -341,12 +370,12 @@
                 const j = e.job, q = this.trip || {}, hand = !q.auto, got = this.vault.ride(j.fare + j.tip, j.stars, { hand, clean: !q.bumps }); this.trip = null;
                 this.countRide(j, hand, q);
                 this.showCareer(); if ($("shopDlg").open) this.garage.show();
-                this.receipt(j, got); this.sound.chime([523, 659, 784]);
-                this.startWork(); if (d.roam) setTimeout(() => this.callout("Off duty. Go wherever you like", 2600), 7800);
+                this.receipt(j, got); this.sound.cash();
+                this.startWork(); if (d.roam) setTimeout(() => this.callout("Off duty. Go wherever you like", 2600), 4000);
             }
             if (e.type === "stop" && mine) { this.callout(`Done. On to ${e.job.at.name}`, 2600); this.sound.chime([587, 740]); }
             if (e.type === "twist" && mine) { if (this.trip) this.trip.twist = true; this.callout(`${e.job.who} has a new idea: ${e.job.at.name}`, 3400); this.sound.chime([740, 587, 740]); }
-            if (e.type === "bridge") { const far = NR.clamp(1 - Math.hypot(e.x - c.x, e.y - c.y) / 190, 0, 1); if (e.phase === "warn") this.sound.bell(far); if (e.phase === "open") this.sound.horn(far); }
+            if (e.type === "bridge") { if (e.phase === "warn") this.sound.bell(NR.clamp(1 - Math.hypot(e.x - c.x, e.y - c.y) / 190, 0, 1)); if (e.phase === "up") this.shipHorn([2.4]); if (e.phase === "open") this.hooted = false; }
             if (e.type === "hurry" && mine) { this.callout("A ship is waiting. Please clear the bridge", 2800); this.sound.horn(0.6); }
             if (e.type === "closing") { const q = e.closure; if (q.detour) { this.vault.note("detours"); this.callout(`${q.name} on ${q.street}. New route`, 3600); this.sound.chime([440, 554, 440]); } }
             if (/^(board|sight|ready|paid)$/.test(e.type) && mine) this.showTour();
@@ -423,7 +452,7 @@
         tallyUp(d) {
             const v = this.vault, w = this.sim.walker, c = w || d.car, was = this.lastAt, city = this.sim.city; this.lastAt = { x: c.x, y: c.y, foot: !!w };
             if (!was || was.foot !== !!w || this.paused) return;
-            const m = Math.hypot(c.x - was.x, c.y - was.y); if (m < 25) v.note(w ? "walked" : "driven", m);
+            const m = Math.hypot(c.x - was.x, c.y - was.y); if (m < 25 && !(w && w.cabin)) v.note(w ? "walked" : "driven", m);
             if (w) return;
             if (d.auto && this.trip) this.trip.auto = true;
             const R = city.river, on = city.bridges.findIndex(b => Math.abs(b.y - c.y) < 9 && c.x > R.x0 - 4 && c.x < R.x1 + 4), side = c.x < R.x0 ? -1 : c.x > R.x1 ? 1 : 0;
@@ -493,7 +522,7 @@
         }
         showFoot() {
             const w = this.sim.walker, m = w ? Math.hypot(w.x - this.me.car.x, w.y - this.me.car.y) : 0;
-            text("footBtn", !w ? "Get out" : m < 4.6 ? "Get in" : `Taxi ${Math.round(m)} m`); pressed($("footBtn"), !!w);
+            text("footBtn", !w ? "Get out" : w.cabin ? "Riding" : w.queue ? "Leave line" : /line|push/.test(this.sim.cableSpot()) ? this.sim.cableSpot() === "line" ? "Join line" : "Push in, $100" : m < 4.6 ? "Get in" : `Taxi ${Math.round(m)} m`); pressed($("footBtn"), !!w);
         }
         /** "Red light ahead", with the distance and how long it stays red. The same for the bridge that opens. */
         showLight(d) {

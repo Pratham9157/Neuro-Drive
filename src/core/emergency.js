@@ -178,7 +178,7 @@ NR.define(function (NR) {
         /** Metres of open road ahead of a truck with a siren if it keeps to `lat`. Cars that have pulled over do not count. */
         wayClear(q, lat) {
             const c = q.car, cs = Math.cos(c.a), sn = Math.sin(c.a), half = c.length / 2, near = (o, m) => Math.abs(o.x - c.x) < m && Math.abs(o.y - c.y) < m, mine = q.kind === "crane" ? q.at : null;
-            const list = this.movers.filter(o => o !== c && o !== mine && !(q.squeeze > 2 && o.siren) && near(o, 38) && (o.x - c.x) * cs + (o.y - c.y) * sn > 0), folk = this.people.concat(this.walker || [], this.rescues.flatMap(r => r.staff)).filter(p => (p.road || p.pose !== undefined) && !trapped(p) && near(p, 34));
+            const list = this.movers.filter(o => o !== c && o !== mine && !(q.squeeze > 2 && o.siren) && near(o, 38) && (o.x - c.x) * cs + (o.y - c.y) * sn > 0), folk = this.people.concat(this.walker && !this.walker.cabin ? this.walker : [], this.rescues.flatMap(r => r.staff)).filter(p => (p.road || p.pose !== undefined) && !trapped(p) && near(p, 34));
             if (lat === q.want) q.blocker = null;
             for (let d = half + 0.5; d < 30; d += 1.5) {
                 q.route.at(d, P); const e = q.lat + NR.clamp(lat - q.lat, -d * SWERVE, d * SWERVE), x = P.x + Math.sin(P.a) * e, y = P.y - Math.cos(P.a) * e, me = { x, y, a: P.a }, o = list.find(u => NR.boxHit(me, u, 1.5, c.width - 0.3, u.length, u.width));
