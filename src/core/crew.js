@@ -1,6 +1,7 @@
 /**
  * Trees and street lamps as things to hit. A tree stops a car. A lamp stops a
- * slow one and breaks under a fast one, and then a crew comes: their crane
+ * slow one and breaks under a fast one, and then a crew comes from the city's
+ * maintenance yard (depot.js): their crane
  * truck drives up through the traffic, the road closes around it for about
  * twenty seconds, the lamp goes back up, and they leave. Adds its methods to
  * CitySim. The page says where trees and lamps stand (`setPosts`); without
@@ -41,13 +42,13 @@ NR.define(function (NR) {
         // ── The crew ──────────────────────────────────────────────────────────
         stepCrews() {
             if (!this.help && this.lamps && this.tick % 30 === 0) { const eyes = [this.player && this.player.car, this.walker, this.watched].filter(Boolean); for (const p of this.lamps) if (p.down && !this.crews.some(q => q.lamp === p) && eyes.every(e => Math.hypot(e.x - p.x, e.y - p.y) > 95)) p.down = 0; }
-            if (this.help && this.lamps && this.tick % 30 === 0 && this.crews.length < CREWS) for (const p of this.lamps) if (p.down && this.time - p.down > WAIT && this.sendCrew(p)) break;
+            if (this.help && this.lamps && this.tick % 30 === 0 && this.crews.filter(q => q.phase !== "leave").length < CREWS) for (const p of this.lamps) if (p.down && this.time - p.down > WAIT && this.sendCrew(p)) break;
             for (const q of this.crews.slice()) this.stepCrew(q);
         },
         /** Is anybody mending this street, or about to, or is there an accident in it? */
-        mending(lane) { return this.crews.some(q => q.lane === lane || q.back === lane) || [...this.wrecks, ...this.fallen].some(o => { const at = lane.project(o.x, o.y); return at.dist < 9; }); },
+        mending(lane) { return this.crews.some(q => q.phase !== "leave" && (q.lane === lane || q.back === lane)) || [...this.wrecks, ...this.fallen].some(o => { const at = lane.project(o.x, o.y); return at.dist < 9; }); },
         sendCrew(p) {
-            if (this.crews.some(q => q.lamp === p)) return false;
+            if (this.crews.some(q => q.lamp === p && q.phase !== "leave") || this.fleet && !this.pick("lamp", p)) return false;
             const at = this.city.locate(p.x, p.y, p.a), lane = at.lane, back = lane.twin || lane;
             if (this.mending(lane) || this.mending(back) || this.shut.has(lane.id) || this.shut.has(back.id) || lane.gate && this.bridgeShut()) return false;
             if (this.drivers.some(d => Math.hypot(d.car.x - p.x, d.car.y - p.y) < 3)) {      // somebody is standing on the spot
@@ -55,7 +56,12 @@ NR.define(function (NR) {
                 return false;
             }
             // The truck comes up the other side of the street, as traffic would, and stops across from the lamp.
-            const mid = back.len / 2, s = NR.clamp(back.project(p.x, p.y).s - 2, Math.min(24, mid), Math.max(back.len - 24, mid)), way = this.approach(back, s); if (!way) return false;
+            const mid = back.len / 2, s = NR.clamp(back.project(p.x, p.y).s - 2, Math.min(24, mid), Math.max(back.len - 24, mid)), u = this.fleet && this.pick("lamp", p), way = u ? this.wayFor(u, back, s) : this.approach(back, s); if (!way) return false;
+            if (u) {
+                const old = u.q; if (old) this.crews.splice(this.crews.indexOf(old), 1); Object.assign(u.car, { siren: false, crew: true, calm: true });
+                const q = u.q = { kind: "lamp", unit: u, car: u.car, truck: u.car, lamp: p, lane, back, phase: "coming", t: 0, stuck: 0, walls: [], staff: [], inside: null, ahead: false, behind: false, route: way.route, lat: old ? old.lat : 0, want: 0, side: 0, limit: 90 + way.metres / 5 };
+                this.zone(q, back.at(s)); this.crews.push(q); this.list(); return true;
+            }
             const a = way.at, truck = { ...a, px: a.x, py: a.y, pa: a.a, vf: 9, length: 8.4, width: 2.5, type: 2, rank: 0, calm: true, crew: true, see: { gap: 40, gapV: 0, who: null, stop: 40, why: "" } };
             const q = { lamp: p, lane, back, truck, phase: "coming", t: 0, stuck: 0, walls: [], inside: null, ahead: false, behind: false, route: way.route };
             this.zone(q, back.at(s)); this.crews.push(q); this.list();
@@ -66,6 +72,7 @@ NR.define(function (NR) {
         zone(q, at) { q.mid = q.back.project(at.x, at.y).s; q.from = { lane: Math.max(1, q.lane.project(at.x, at.y).s - HALF), back: Math.max(1, q.mid - HALF) }; },
         inZone(q, o, more = 0) { const p = q.back.at(q.mid), dx = o.x - p.x, dy = o.y - p.y; return Math.abs(dx * Math.cos(p.a) + dy * Math.sin(p.a)) < HALF + more && Math.abs(dy * Math.cos(p.a) - dx * Math.sin(p.a) + G.lane) < G.half + 1.5; },
         driveCrew(q) {
+            if (q.unit) return this.cruise(q, q.phase === "leave" && q.stuck < 20);
             const c = q.truck, r = q.route, left = r.left(), e = c.see;
             c.px = c.x; c.py = c.y; c.pa = c.a;
             if (this.tick % 5 === 0) this.look(c, r, e);           // it watches for traffic and people, and everyone else makes way for its lights
@@ -82,7 +89,7 @@ NR.define(function (NR) {
                 const left = this.driveCrew(q);
                 q.ahead = left < 34 && q.stuck < 4; q.behind = left < HALF;
                 if (left < 0.5 || q.stuck > 5 && left < 13) { this.zone(q, q.truck); q.truck.vf = 0; q.truck.px = q.truck.x; q.truck.py = q.truck.y; q.ahead = q.behind = true; q.phase = "clear"; q.t = 0; }
-                else if (q.t > 90) this.endCrew(q);                // boxed in somewhere: go home and try again
+                else if (q.t > (q.limit || 90)) { if (q.unit && this.sendHome(q)) { q.phase = "leave"; q.t = 0; } else this.endCrew(q); }   // boxed in somewhere: go home and try again
             } else if (q.phase === "clear") {
                 if (this.tick % 6 === 0 && (q.t > 12 || !this.movers.some(others))) {
                     q.inside = new Set(this.drivers.map(d => d.car).filter(o => this.inZone(q, o, 4)));
@@ -93,12 +100,14 @@ NR.define(function (NR) {
                 for (const c of q.inside) if (!this.inZone(q, c, 4)) q.inside.delete(c);
                 if (q.t < WORK) return;
                 q.lamp.down = 0; q.walls = []; q.ahead = q.behind = false; q.phase = "leave"; q.t = 0; this.emit("fixed", null, { x: q.lamp.x, y: q.lamp.y });
+                if (q.unit && this.sendHome(q)) return;
                 const pieces = [q.back]; let room = q.back.len - q.mid;
                 while (room < AWAY) { const l = pieces[pieces.length - 1], open = l.next.filter(t => !this.shut.has(t.lane.id)), t = open.find(n => !n.turn) || open[0]; if (!t) break; pieces.push(t, t.lane); room += t.len + t.lane.len; }
                 q.route = new NR.Route(pieces, q.mid);
-            } else if (this.driveCrew(q) < 6 || q.t > 45 || this.player && q.t > 4 && Math.hypot(q.truck.x - this.player.car.x, q.truck.y - this.player.car.y) > 120) this.endCrew(q);
+            } else if (q.unit) { if (q.stuck > 25) q.ghost = true; if (this.driveCrew(q) < 0.5) this.endCrew(q); }
+            else if (this.driveCrew(q) < 6 || q.t > 45 || this.player && q.t > 4 && Math.hypot(q.truck.x - this.player.car.x, q.truck.y - this.player.car.y) > 120) this.endCrew(q);
         },
-        endCrew(q) { this.crews.splice(this.crews.indexOf(q), 1); this.list(); },
+        endCrew(q) { this.crews.splice(this.crews.indexOf(q), 1); if (q.unit) this.parkUnit(q.unit); this.list(); },
         /** Metres from a car's nose to a street closed by a crew, or Infinity. `half` is half the car's length. */
         worksAhead(route, half, within) {
             if (!this.crews.length) return Infinity;

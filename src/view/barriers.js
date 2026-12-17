@@ -24,12 +24,15 @@
                 for (let i = 0; i <= n; i++) bars.push(new T.BoxGeometry(0.1, 0.9, 0.1).translate(NR.lerp(x0, x1, i / n), 0.5, NR.lerp(y0, y1, i / n)));
             };
             const o = 0.2, y5 = city.tunnel.y;
-            rail(B.x0 - o, B.y0 - o, B.x0 - o, B.y1 + o); rail(B.x0, B.y0 - o, V.x0, B.y0 - o); rail(B.x0, B.y1 + o, V.x0, B.y1 + o);
+            {   // along the west side, with gateways for the emergency services
+                let from = B.y0 - o; for (const [a, b] of (city.depot ? city.depot.gaps : []).slice().sort((p, q) => p[0] - q[0])) { rail(B.x0 - o, from, B.x0 - o, a); from = b; } rail(B.x0 - o, from, B.x0 - o, B.y1 + o);
+            }
+            rail(B.x0, B.y0 - o, V.x0, B.y0 - o); rail(B.x0, B.y1 + o, V.x0, B.y1 + o);
             rail(V.x1, K.y0 - o, K.x1, K.y0 - o); rail(V.x1, K.y1 + o, K.x1 + o, K.y1 + o);
             for (const s of [-1, 1]) rail(K.x1 + o, y5 + s * 6.2, K.x1 + o, y5 + s * 12);
             const steel = new T.Mesh(T.mergeGeometries(bars), new T.MeshStandardMaterial({ color: 0x59636a, metalness: 0.5, roughness: 0.45 }));
             const post = NR.Models.instanced(T.mergeGeometries([new T.CylinderGeometry(0.1, 0.12, 0.85, 7).translate(0, 0.42, 0), new T.SphereGeometry(0.12, 7, 5).translate(0, 0.86, 0)]), new T.MeshStandardMaterial({ color: 0x2a3034, metalness: 0.4, roughness: 0.5 }), spots.length);
-            spots.forEach(([x, y, h], i) => NR.Models.setInstance(post, i, x, y, 0, 1, h)); post.count = spots.length;
+            spots.forEach(([x, y, h], i) => NR.Models.setInstance(post, i, x, y, 0, 1, h)); post.count = spots.length; NR.sift(post, 150);
             steel.userData.low = true; this.add(steel, post);
         }
     };

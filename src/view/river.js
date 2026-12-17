@@ -3,7 +3,7 @@
  * surface, the bridges, boats, and two things worth looking out for.
  */
 (function () {
-    const T = THREE, PI = Math.PI, G = NR.CITY, WATER = -0.6;
+    const T = THREE, PI = Math.PI, G = NR.CITY, WATER = -0.6, LAIR = 25;
     const STONE = 0xa89e8c, DARKSTONE = 0x7d7466, STEEL = 0x3f6f78, RED = 0xb23a24, WHITE = 0xeceae2, WOOD = 0x6a4a30, WARM = 0xffc070, DARK = 0x23292c;
     const lerp = NR.lerp;
 
@@ -219,12 +219,13 @@
         }
         /** ship: where the tall ship is, { x, y, a, v }. Everybody else on the river keeps clear of it, and of the boat in front. */
         sail(time, dt, ship) {
-            const p = {}, q = {}, river = this.fleet[0].path;
+            const p = {}, q = {}, river = this.fleet[0].path; this.shipNow = ship;
             this.fleet.forEach((b, i) => {
                 let stop = false;
                 if (b.path === river) {
                     stop = this.fleet.some(o => o !== b && o.path === river && (o.at - b.at + b.len) % b.len < 34);
                     if (ship) { const dx = ship.x - b.x, dy = ship.y - b.y, f = dx * Math.cos(b.a) + dy * Math.sin(b.a), l = Math.abs(dy * Math.cos(b.a) - dx * Math.sin(b.a)); stop = stop || f > -15 && f < 36 && l < 12; }
+                    if (!stop && this.risen(time) && Math.hypot(b.x - this.beast.position.x, b.y - this.beast.position.z) > LAIR) for (let s = 0; s < b.size * 4 + 14 && !stop; s += 3) { b.path.at((b.at + s) % b.len, p); stop = Math.hypot(p.x - this.beast.position.x, p.y - this.beast.position.z) < LAIR; }   // nobody sails into the monster
                 }
                 b.go += NR.clamp((stop ? 0 : 1) - b.go, -dt * 0.5, dt * 0.3); b.at = (b.at + b.speed * b.go * dt) % b.len;
                 const d = b.at; b.path.at(d, p); b.path.at((d + 2) % b.len, q);
@@ -257,7 +258,18 @@
             g.visible = false; this.up = 0; this.shown = 99; this.cried = -99; this.eye = null; this.calls = -99; this.due = 60; this.add(g);
         }
         /** Somebody is at the water. It comes up for them, but only when it has rested: five to seven minutes from one time to the next. */
-        call() { if (this.time < this.due) return; this.calls = this.time + 0.4; this.due = this.time + 300 + Math.random() * 120; }
+        call() {
+            if (this.time < this.due || !this.clearWater()) return; this.calls = this.time + 0.4; this.due = this.time + 300 + Math.random() * 120;
+        }
+        /** Is it up, or on its way? */
+        risen(time) { const t = time - this.calls; return t > -1 && t < 20.5; }
+        /** No boat where it comes up, and the tall ship not about to pass. Otherwise it waits a little. */
+        clearWater() {
+            const { x, z } = this.beast.position, S = this.shipNow;
+            if (this.fleet.some(b => Math.hypot(b.x - x, b.y - z) < LAIR + b.size * 4 + 12)) return false;
+            if (S) for (let t = 0; t < 26; t += 2) if (Math.hypot(S.x + Math.cos(S.a) * S.v * t - x, S.y + Math.sin(S.a) * S.v * t - z) < LAIR + 16) return false;
+            return true;
+        }
         swim(time) {
             const t = time - this.calls, g = this.beast;           // up for twenty seconds
             this.shown = t; this.up = NR.clamp(Math.min(t / 3.5, (20 - t) / 3), 0, 1); g.visible = this.up > 0;

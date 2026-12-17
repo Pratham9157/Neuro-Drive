@@ -219,7 +219,7 @@ test("a taxi job runs from pickup to payment, and mistakes cost stars", () => {
     const sim = new NR.CitySim({ city, seed: 5, cars: 20, people: 20 }), d = sim.player = sim.addDriver(null), got = [];
     for (let i = 0; i < 60 * 400 && !got.some(e => e.type === "paid"); i++) {
         sim.step();
-        for (const e of sim.events.splice(0)) { got.push(e); if (e.type === "board") sim.fault(d, 1, "a bump"); }
+        for (const e of sim.events.splice(0)) { got.push(e); if (e.type === "board") sim.fault(d, 1, "bumping into something"); }
     }
     const paid = got.find(e => e.type === "paid");
     assert.ok(got.some(e => e.type === "board") && paid, "never finished a ride");
@@ -437,11 +437,11 @@ test("trees stop a car; a lamp breaks, and a crew closes the road, mends it and 
     ram(d, sim, 40, 5.5, 1.5); d.input.throttle = 0; for (let i = 0; i < 120; i++) sim.step(); assert.equal(sim.lamps[0].down, 0, "a nudge must not break it");
     ram(d, sim, 35, 5.5, 12); for (let i = 0; i < 60; i++) sim.step(); assert.ok(sim.lamps[0].down > 0); assert.ok(d.car.vf > 2, "the car breaks through"); d.input = { steer: 0, throttle: 0, handbrake: true };
     let shut = 0, t0 = sim.time;
-    for (let i = 0; i < 60 * 150 && !(sim.lamps[0].down === 0 && !sim.crews.length); i++) {
+    for (let i = 0; i < 60 * 200 && !(sim.lamps[0].down === 0 && !sim.crews.length); i++) {
         sim.step(); const q = sim.crews[0]; for (const e of sim.events.splice(0)) seen.push(e.type);
         if (q && q.walls.length) { shut += NR.DT; assert.ok(!sim.cars.some(c => sim.inZone(q, c, -2)), "a car is driving through the works"); }
     }
-    assert.equal(sim.lamps[0].down, 0); assert.equal(sim.crews.length, 0); assert.ok(seen.includes("works") && seen.includes("fixed")); assert.ok(shut > 15 && shut < 30, shut); assert.ok(sim.time - t0 < 100, sim.time - t0);
+    assert.equal(sim.lamps[0].down, 0); assert.equal(sim.crews.length, 0); assert.ok(seen.includes("works") && seen.includes("fixed")); assert.ok(shut > 15 && shut < 30, shut); assert.ok(sim.time - t0 < 200, sim.time - t0);
 });
 
 test("every street lamp in town can be reached by a crew, even with traffic about", () => {
@@ -466,7 +466,7 @@ test("a hard crash: the person inside goes to hospital, then the crane rights th
         const [sim, d] = live(40, 120, seed), o = lone(sim); if (!o) continue; let top = 0, roll = 0;
         aim(sim, d, o, 28, Math.PI / 2); const x = o.x, y = o.y; for (let i = 0; i < 12; i++) sim.step();
         assert.ok(o.wreck && o.alarm > 0, "no alarm"); assert.ok(Math.hypot(o.vx, o.vy) > 6, "the other car stopped dead"); assert.ok(Math.hypot(d.car.vx, d.car.vy) > 4, "the taxi stopped dead");
-        const seen = until(sim, 200, () => !sim.wrecks.length && !sim.rescues.length, () => { if (o.wreck && !o.wreck.held) { top = Math.max(top, Math.hypot(o.x - x, o.y - y)); roll = Math.max(roll, Math.abs(o.wreck.roll)); } });
+        const seen = until(sim, 500, () => !sim.wrecks.length && !sim.rescues.length, () => { if (o.wreck && !o.wreck.held) { top = Math.max(top, Math.hypot(o.x - x, o.y - y)); roll = Math.max(roll, Math.abs(o.wreck.roll)); } });
         const at = t => seen.indexOf(t); assert.ok(top > 4 && roll > 1.4, `only moved ${top.toFixed(1)} m and rolled ${roll.toFixed(1)}`);
         assert.ok(at("help:ambulance") >= 0 && at("saved") > at("help:ambulance") && at("hoist") > at("saved"), seen.join()); assert.ok(!o.wreck && sim.cars.includes(o) && !sim.fallen.length);
         if (at("blaze") < 0) { righted++; assert.ok(at("righted") > at("hoist")); } else if (o.x !== undefined) { assert.ok(at("help:engine") < at("help:ambulance") && at("doused") > 0, seen.join()); if (at("loaded") > 0) { burnt++; assert.ok(Math.hypot(o.x - x, o.y - y) > 100); } }
@@ -488,11 +488,44 @@ test("a big pile-up gets more help than a small one, all of it at once, and a sm
         const [sim] = live(30, 200, 2), cars = sim.cars.filter(c => c.type !== 2).slice(0, n), l = sim.city.lanes.find(q => !q.gate && !q.hill && q.len > 90 && q.twin && q.x > -300 && q.x < 200), out = {};
         Object.assign(sim.player.car, { x: -370, y: -255, vx: 0, vy: 0, vf: 0 });
         cars.forEach((c, i) => { const p = l.at(34 + i * 6.2); Object.assign(c, { x: p.x, y: p.y, a: p.a + 1.2, px: p.x, py: p.y, pa: p.a }); sim.loosen(c); Object.assign(c.wreck, { roll: harm ? Math.PI : 0, harm, bad: harm > 0 }); c.vx = c.vy = 0; });
-        const seen = until(sim, 400, () => !sim.wrecks.length && !sim.rescues.length, () => { for (const k of ["crane", "ambulance"]) out[k] = Math.max(out[k] || 0, sim.rescues.filter(q => q.kind === k && q.phase !== "leave").length); });
+        const seen = until(sim, 900, () => !sim.wrecks.length && !sim.rescues.length, () => { for (const k of ["crane", "ambulance"]) out[k] = Math.max(out[k] || 0, sim.rescues.filter(q => q.kind === k && q.phase !== "leave").length); });
         assert.equal(sim.wrecks.length + sim.fallen.length, 0, "not cleared"); return { ...out, sent: seen.filter(t => t === "help:crane").length, alarm: seen.includes("alarm") };
     };
     const one = most(1, 12), six = most(6, 12); assert.equal(one.crane, 1); assert.equal(one.ambulance, 1); assert.ok(six.crane >= 2 && six.ambulance >= 2, JSON.stringify(six)); assert.ok(six.sent <= 5, `${six.sent} cranes were called`);
     const [sim, d] = live(40, 60, 3), o = lone(sim); aim(sim, d, o, o.vf + 4.5, 0, 4.9); const seen = until(sim, 12, () => false); assert.ok(seen.includes("wreck") && !(o.alarm > 0)); assert.ok(!seen.some(t => /help/.test(t)), seen.join());
+});
+
+test("at very high speed cars tumble and slide on; the player's taxi rolls too, and always ends on its wheels with nobody sent for it", () => {
+    let rolled = 0, far = 0, n = 0;
+    for (const [kmh, turn] of [[130, 0], [120, Math.PI], [150, 0.3]]) for (let seed = 1; seed < 5; seed++) {
+        const [sim, d] = live(40, 60, seed), o = lone(sim); if (!o) continue; aim(sim, d, o, kmh / 3.6, turn); const x = o.x, y = o.y; let r = 0, m = 0, mine = 0;
+        until(sim, 16, () => false, () => { if (o.wreck && !o.wreck.held) { r = Math.max(r, Math.abs(o.wreck.roll)); m = Math.max(m, Math.hypot(o.x - x, o.y - y)); } const w = d.car.wreck; if (w) { mine = Math.max(mine, Math.abs(w.roll)); assert.ok(w.own && !w.held && !w.who && !w.fire); } });
+        n++; rolled += r > 3; far += m; if (mine) { assert.ok(mine > 6, "it did not go all the way round"); assert.ok(!d.car.wreck, "still on its side"); } assert.ok(!sim.rescues.some(q => q.at === d.car));
+    }
+    assert.ok(n > 5 && rolled > n / 2 && far / n > 18, `${rolled} of ${n} rolled, ${(far / n).toFixed(1)} m`);
+});
+
+test("help comes from its own station and goes back there, and nothing jumps or vanishes on the way", () => {
+    const [sim, d] = live(70, 120, 4), D = sim.city.depot, o = lone(sim), out = new Set(); assert.equal(sim.fleet.length, 13); assert.deepEqual(D.houses.map(h => h.id), ["fire", "hospital", "police", "maintenance"]);
+    for (const b of D.bays) for (const way of [D.out(b), D.home(b)]) for (let i = 1; i < way.length; i++) { const e = way[i - 1].at(way[i - 1].len), s = way[i].at(0); assert.ok(Math.hypot(e.x - s.x, e.y - s.y) < 0.01 && Math.abs(NR.wrapAngle(e.a - s.a)) < 0.01, "a gap in the yard's road"); }
+    sim.loosen(o); Object.assign(o.wreck, { roll: Math.PI, harm: 14, bad: true }); o.vx = o.vy = 0; Object.assign(d.car, { x: o.x + 25, y: o.y, vx: 0, vy: 0, vf: 0 }); const last = sim.fleet.map(u => [u.car.x, u.car.y]);
+    until(sim, 700, () => !sim.wrecks.length && !sim.rescues.length && out.size > 2, () => sim.fleet.forEach((u, i) => { const m = Math.hypot(u.car.x - last[i][0], u.car.y - last[i][1]); assert.ok(m < 1, `${u.kind} jumped ${m.toFixed(1)} m`); last[i] = [u.car.x, u.car.y]; if (u.q) out.add(u.kind); }));
+    assert.ok(out.has("ambulance") && out.has("police") && out.has("crane"), [...out].join()); assert.ok(sim.fleet.every(u => !u.q && u.car.x === u.bay.x && u.car.y === u.bay.y), "not everybody is home");
+    assert.equal(new NR.CitySim({ city: new NR.City(7, { east: false }), seed: 1, cars: 5, people: 5, school: true }).fleet, null);
+});
+
+test("who blocks the opening bridge is warned three times, ten to fifteen seconds apart, and then arrested; who leaves in time is not", () => {
+    for (const leaves of [false, true]) {
+        const [sim, d] = live(40, 40, 5), q = sim.draw, lane = sim.city.lanes.find(l => l.gate && l.k === 0), told = []; q.ship.s = q.holds[0] - 60; d.place(lane, lane.len / 2); sim.list(); d.input = { steer: 0, throttle: 0, handbrake: true }; let caught = false;
+        for (let i = 0; i < 60 * 200 && !caught; i++) { sim.step(); for (const e of sim.events.splice(0)) { if (e.type === "hurry") told.push(sim.time); if (e.type === "arrest") caught = true; } if (leaves && sim.rescues.some(r => r.arrest) && d.lane.gate) { d.place(sim.city.lanes[40], 20); sim.list(); } }
+        assert.equal(told.length, 3); assert.ok(told.slice(1).every((t, i) => t - told[i] >= 10 && t - told[i] <= 15)); assert.equal(caught, !leaves);
+        if (caught) { const p = sim.city.depot.houses.find(h => h.id === "police"); assert.ok(Math.hypot(d.car.x - p.x, d.car.y - p.y) < 60 && !d.car.wreck); }
+    }
+});
+
+test("a receipt says in a proper sentence what cost stars", () => {
+    assert.equal(NR.rideNote(5, []), "Nothing to complain about. Perfect ride!"); assert.equal(NR.rideNote(4, ["running a red light"]), "You lost 1 star for running a red light.");
+    assert.equal(NR.rideNote(2, ["bumping into something", "scaring someone", "taking too long"]), "You lost 3 stars for bumping into something, scaring someone and taking too long.");
 });
 
 test("with the help switched off nobody comes, and the scene is put right once the player is far away", () => {
@@ -634,10 +667,10 @@ test("only real Spotify and YouTube links become players", () => {
     assert.ok(NR.spotifySample({ type: "playback_update", payload: { duration: 14887 } })); assert.ok(!NR.spotifySample({ type: "playback_update", payload: { duration: 187000 } })); assert.ok(!NR.spotifySample("x"));
 });
 
-test("a fine takes at most $100 and never more than there is", () => {
+test("a fine takes at most $500 and never more than there is", () => {
     bank(false); const s = shelf(); let t = 0; const v = new NR.Vault(s, { now: () => t }); t = 900;
-    assert.equal(v.fine(100), 0); v.ride(250, 4); const had = v.cash; assert.ok(had > 100);
-    assert.equal(v.fine(1e9), 100); assert.equal(v.cash, had - 100); assert.equal(v.fine(-50), 0); assert.equal(v.fine(NaN), 0); assert.equal(v.cash, had - 100);
+    assert.equal(v.fine(100), 0); v.ride(250, 4); for (let i = 0; i < 4; i++) { t += 900; v.ride(250, 4); } const had = v.cash; assert.ok(had > 600, had);
+    assert.equal(v.fine(1e9), 500); assert.equal(v.cash, had - 500); assert.equal(v.fine(-50), 0); assert.equal(v.fine(NaN), 0); assert.equal(v.cash, had - 500);
     while (v.cash > 0) v.fine(100); assert.equal(v.cash, 0);
     assert.equal(new NR.Vault(s).cash, 0);
 });

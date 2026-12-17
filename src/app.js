@@ -12,7 +12,7 @@
     const defaults = { track: "harbour", hour: 19.1, rain: false, sound: true, help: true, quality: "auto", population: 150, mutation: 1, transfer: true, field: "mixed", laps: 3, left: true, right: true, map: true, cityLeft: true, cityRight: true, cityMap: true, vision: true, age: "graduate", mode: "train", work: "rides", lights: "few" };
     const settings = { ...defaults };
     {   // saved settings count only if they are the right kind of value, so a damaged save cannot break the page
-        const was = store.get("settings", {}), one = { quality: ["auto", "high", "low"], population: [80, 150, 250], field: ["rookie", "mixed", "ace", "duel"], laps: [1, 3, 5], age: ["newborn", "learner", "graduate", "mine"], mode: ["train", "race", "city"], work: ["rides", "short", "grand", "explore"], lights: ["all", "few", "off"] };
+        const was = store.get("settings", {}), one = { quality: ["auto", "high", "low", "cool"], population: [80, 150, 250], field: ["rookie", "mixed", "ace", "duel"], laps: [1, 3, 5], age: ["newborn", "learner", "graduate", "mine"], mode: ["train", "race", "city"], work: ["rides", "short", "grand", "explore"], lights: ["all", "few", "off"] };
         for (const k of Object.keys(defaults)) if (was && typeof was[k] === typeof defaults[k] && (!one[k] || one[k].includes(was[k]))) settings[k] = was[k];
         settings.hour = NR.clamp(settings.hour, 0, 23.9) || 0; settings.mutation = NR.clamp(settings.mutation, 0.3, 2.5) || 1;
     }
@@ -446,6 +446,12 @@
     document.querySelectorAll("[data-mode-btn]").forEach(b => { b.onclick = () => { if (mode !== b.dataset.modeBtn) setMode(b.dataset.modeBtn); else if (mode === "race") { previewRace(); openSetup(); } }; });
     document.querySelectorAll("[data-camera]").forEach(b => { b.onclick = nextCamera; });
     document.querySelectorAll("[data-close]").forEach(b => { b.onclick = () => b.closest("dialog").close(); });
+    // A click beside a window closes it, the same way Escape does. A drag that only ends out there does not.
+    for (const d of document.querySelectorAll("dialog")) {
+        const beside = e => { const r = d.getBoundingClientRect(); return e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); }; let began = false;
+        d.addEventListener("pointerdown", e => { began = beside(e); });
+        d.addEventListener("click", e => { if (began && beside(e) && !(d.id === "drawDlg" && editor.def) && d.dispatchEvent(new Event("cancel", { cancelable: true }))) d.close(); began = false; });
+    }
     document.querySelectorAll("[data-speed]").forEach(b => { b.onclick = () => {
         document.querySelectorAll("[data-speed]").forEach(x => pressed(x, x === b));
         worker.postMessage({ type: "speed", value: b.dataset.speed === "max" ? Infinity : +b.dataset.speed });
@@ -543,8 +549,23 @@
         return { ...b, cars: between(a.cars, b.cars, 6), traffic: between(a.traffic, b.traffic, 5) };
     }
 
+    /**
+     * How many screen refreshes to let pass per picture. Nobody needs more than
+     * about 60 a second, even on a 144 Hz screen, and half of that will do
+     * while the game is paused, a window is open over it or another program is
+     * in front. The rest would only be heat.
+     */
+    let beat = 16, seen = 0, skipped = 0;
+    function every(now) {
+        beat = NR.lerp(beat, NR.clamp(now - seen, 4, 40), 0.03); seen = now;
+        const still = document.querySelector("dialog[open]") || !document.hasFocus() || (mode === "city" ? city.paused : mode === "race" ? racePaused : paused);
+        view.idle = !!still || settings.quality === "cool";
+        return Math.max(1, Math.floor((1000 / beat + 5) / 60)) * (view.idle && beat < 22 ? 2 : 1);
+    }
+
     function loop(now) {
         requestAnimationFrame(loop);
+        if (++skipped < every(now)) return; skipped = 0;
         const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
         if (mode === "city") return city.frame(dt, playerInput());
         if (mode === "race" && race) {

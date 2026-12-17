@@ -93,7 +93,7 @@
         /** A spot on the pavement beside a lane, or null where something already stands or a sight would be hidden. */
         beside(l, s, gap = 4) {
             const q = l.at(s), o = G.half - G.lane + 0.95, x = q.x - Math.sin(q.a) * o, y = q.y + Math.cos(q.a) * o, near = p => Math.hypot(p[0] - x, p[1] - y) < gap;
-            return this.scape.inView(x, y) || this.scape.treeSpots.some(near) || this.scape.lampSet.spots.some(near) || this.posts.some(p => Math.hypot(p[0] - x, p[1] - y) < 12) ? null : { x, y, a: q.a, ground: this.city.ground(x, y) + 0.1 };
+            return this.scape.inView(x, y) || this.city.depot && this.city.depot.clear(x, y) || this.scape.treeSpots.some(near) || this.scape.lampSet.spots.some(near) || this.posts.some(p => Math.hypot(p[0] - x, p[1] - y) < 12) ? null : { x, y, a: q.a, ground: this.city.ground(x, y) + 0.1 };
         }
         seek(l, from, to, gap) { for (let i = 0, n = Math.abs(to - from); i <= n; i++) { const p = this.beside(l, from + Math.sign(to - from) * i, gap); if (p) return { ...p, s: from + Math.sign(to - from) * i }; } return null; }
 

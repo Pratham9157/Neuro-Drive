@@ -12,9 +12,12 @@
  * ground, vz, rest, held: the crane has it, harm: the hardest blow so far, luck: how
  * easily it rolls over, bad:
  * a serious crash } and, after one of those, `alarm`, seconds of it left.
+ *
+ * The player's own taxi only leaves its wheels in a very fast crash (`wreck.own`).
+ * It always rolls on until it stands on them again, and nobody needs to come.
  */
 NR.define(function (NR) {
-    const G = NR.CITY, PI = Math.PI, GRAV = 9.8, KNOCK = 1.6, SHAKEN = 6, GIVE_UP = 260;
+    const G = NR.CITY, PI = Math.PI, GRAV = 9.8, KNOCK = 1.6, SHAKEN = 6, GIVE_UP = 260, WILD = 11.8, OWN = 15, SCRAPE = 4.2, OVER = 2.7;
     /** By car type: mass in tonnes, half its height and half its width. The last is a taxi. */
     const BODY = [{ m: 1.9, b: 0.72, a: 0.95 }, { m: 2.5, b: 0.88, a: 1.03 }, { m: 9, b: 1.65, a: 1.23 }, { m: 1.5, b: 0.64, a: 0.95 }];
     const body = c => BODY[c.driver ? 3 : c.type || 0], towards0 = (v, d) => Math.abs(v) < d ? 0 : v - Math.sign(v) * d;
@@ -56,16 +59,24 @@ NR.define(function (NR) {
         /** Change how a car moves: by (x, y) metres a second, and w radians a second. A sideways blow may roll it. */
         shove(c, x, y, w) {
             c.vx += x; c.vy += y;
+            const blow = Math.hypot(x, y);
+            if (!c.wreck && this.real && this.player && c === this.player.car && blow > OWN) this.overturn(c, blow, w);
             if (!c.wreck) { c.whirl = NR.clamp((c.whirl || 0) + w * 0.8, -5, 5); return; }
             const q = c.wreck, cs = Math.cos(c.a), sn = Math.sin(c.a), side = y * cs - x * sn, along = Math.abs(x * cs + y * sn), B = body(c);
-            q.w = NR.clamp(q.w + w, -9, 9); q.rest = 0; q.harm = Math.max(q.harm, Math.hypot(x, y));
+            q.w = NR.clamp(q.w + w, -9, 9); q.rest = 0; q.harm = Math.max(q.harm, blow);
             if (q.harm > NR.SERIOUS) { c.alarm = 16; q.bad = true; }   // a small bump sets nothing off
             // Tyres grip the road while the body is thrown sideways, so it trips over its own wheels.
             // It takes a hard one, and some luck decides: most crashes end on four wheels.
             const hard = Math.abs(side) * q.luck;
             if (hard > 7) { q.rv = NR.clamp(q.rv + Math.sign(side) * (hard - 5.5) * 0.5 * Math.sqrt(0.72 / B.b), -9, 9); q.vz = Math.min(4, hard * 0.16); }
-            else if (along * q.luck > 16) { q.rv += (q.w < 0 ? -1 : 1) * Math.min(6, (along * q.luck - 11) * 0.4); q.vz = Math.min(4, along * 0.16); }
+            if (blow > WILD) this.launch(c, blow, hard > 2 ? Math.sign(side) : q.w < 0 ? -1 : 1);
         },
+        /** From a blow like this no car stays on its wheels, wherever it was hit: it takes off and tumbles on the way it was going. */
+        launch(c, blow, dir) { const q = c.wreck, f = Math.min(12, blow - WILD); q.rv = dir * NR.clamp(Math.max(Math.abs(q.rv), 5.5 + f * 0.45), 0, 11) * Math.sqrt(0.72 / body(c).b); q.vz = Math.max(q.vz, (2.4 + f * 0.25) * Math.min(1, 2 / body(c).m)); q.rest = 0; },
+        /** The player's taxi is off its wheels for a few seconds. */
+        overturn(c, blow, w) { if (this.walker) return; this.loosen(c); Object.assign(c.wreck, { own: true, judged: true, bad: true, harm: blow, w: NR.clamp(w, -4, 4) }); this.launch(c, blow, w < 0 ? -1 : 1); c.wreck.rv *= 0.7; this.emit("flip", c.driver, { x: c.x, y: c.y }); },
+        /** Straight into something that does not give way. */
+        smash(d, h) { if (this.real && d === this.player && !d.car.wreck && h.force > 20 && !/car|parked|lamp/.test(h.kind)) this.overturn(d.car, h.force * 0.8, (this.rand() - 0.5) * 6); },
         /** Takes a car off its rails, or a parked one out of its place. */
         loosen(c, parked) {
             if (!c.driver) { const v = c.vf || 0; c.vx = Math.cos(c.a) * v; c.vy = Math.sin(c.a) * v; }
@@ -88,25 +99,26 @@ NR.define(function (NR) {
                 if (!q.z) { q.rv -= GRAV * slope / ((B.a ** 2 + B.b ** 2) * 1.33) * dt; q.rv *= 1 - 0.5 * dt; }
                 q.roll += q.rv * dt;
                 const now = NR.wrapAngle(q.roll * 4) / 4;
-                if (!q.z && was * now < 0 && Math.abs(now) < 0.4) { if (Math.abs(q.rv) > 2) this.emit("thud", null, { x: c.x, y: c.y, force: Math.abs(q.rv) * 1.6 }); q.rv *= 0.68; }
+                if (!q.z && was * now < 0 && Math.abs(now) < 0.4) { if (Math.abs(q.rv) > 2) this.emit("thud", null, { x: c.x, y: c.y, force: Math.abs(q.rv) * 1.6 }); q.rv *= 0.68; if (q.own && Math.round(q.roll / (PI / 2)) % 4) q.rv = Math.sign(q.rv) * Math.max(OVER, Math.abs(q.rv)); }
                 if (!q.z && Math.abs(now) < 0.06 && Math.abs(q.rv) < 0.4) { q.roll -= now; q.rv = 0; }
             }
-            // ── Sliding ──
+            // ── Sliding ── tyres hold the road, a roof only scrapes along it.
             if (!q.bad && Math.abs(q.roll) > 1.2) { q.bad = true; c.alarm = 16; }
             const turn = Math.round(q.roll / (PI / 2)), upright = !(turn % 4) && Math.abs(q.rv) < 0.5, cs = Math.cos(c.a), sn = Math.sin(c.a);
             let vf = c.vx * cs + c.vy * sn, vl = c.vy * cs - c.vx * sn; const speed = Math.hypot(vf, vl);
             if (!q.z) {
-                if (upright) { vf = towards0(vf, 7 * g * dt); vl = towards0(vl, 8.8 * g * dt); } else if (speed > 0) { const k = Math.max(0, 1 - 6.5 * g * dt / speed); vf *= k; vl *= k; }
+                if (upright) { vf = towards0(vf, 7 * g * dt); vl = towards0(vl, 8.8 * g * dt); } else if (speed > 0) { const k = Math.max(0, 1 - SCRAPE * g * dt / speed); vf *= k; vl *= k; }
                 q.w = towards0(q.w, (upright ? 5.5 : 3) * g * dt) * (1 - 0.35 * dt);
             }
             c.vx = vf * cs - vl * sn; c.vy = vf * sn + vl * cs; c.vf = vf; c.vl = vl; c.a = NR.wrapAngle(c.a + q.w * dt); c.x += c.vx * dt; c.y += c.vy * dt;
             if (speed > 0.1 || q.rest < 0.5) { const h = this.collide(c); if (h && h.force > 3 && h.kind !== "car" && h.kind !== "parked") { q.w *= 0.6; this.emit("thud", null, { x: c.x, y: c.y, force: h.force }); } }
             if (Math.hypot(c.vx, c.vy) < 0.3 && Math.abs(q.w) < 0.1 && !q.rv && !q.z) { c.vx = c.vy = c.vf = q.w = 0; q.rest += dt; } else q.rest = 0;
+            if (q.own) { if (q.rest > 1.2 || q.age > 15) { q.roll = q.z = 0; this.settle(c); } return; }
             if (q.rest > SHAKEN && q.judged && !this.needy(c) && this.putBack(c)) return;
             if (q.rest < 1 || (this.tick + (c.id || 0)) % 30) return;
             if (!q.judged) this.judge(c);
             if (!this.needy(c)) { if (q.rest > SHAKEN) this.settle(c); }
-            else if (this.help && (q.age > GIVE_UP || q.tries > 3 && !q.who && !q.fire)) this.tidy(c);
+            else if (this.help && (q.age > GIVE_UP || q.tries > 3 && !q.who && !q.fire) && (!this.fleet || this.unseen(c) || q.age > 900)) this.tidy(c);
         },
         /** Where a car belongs: its parking place, or the lane under it. `free` unless somebody is standing there. */
         berth(c) {
@@ -159,7 +171,7 @@ NR.define(function (NR) {
         offRail(c) {
             const e = c.ease; let want = 0;
             if (e) { const k = Math.exp(-Math.abs(c.vf) * NR.DT / 4.5); e.x *= k; e.y *= k; e.a *= k; c.x += e.x; c.y += e.y; c.a += e.a; if (Math.abs(e.x) + Math.abs(e.y) + Math.abs(e.a) < 0.02) c.ease = null; }
-            for (const { car: o } of this.rescues) if (Math.abs(o.x - c.x) < 36 && Math.abs(o.y - c.y) < 36 && Math.abs(Math.sin(o.a - c.a)) < 0.5) want = 0.95;
+            for (const { car: o } of this.rescues) if (o.siren && Math.abs(o.x - c.x) < 36 && Math.abs(o.y - c.y) < 36 && Math.abs(Math.sin(o.a - c.a)) < 0.5) want = 0.95;
             c.aside = (c.aside || 0) + NR.clamp(want - (c.aside || 0), -0.9 * NR.DT, 0.9 * NR.DT);
             if (c.aside) { c.x -= Math.sin(c.a) * c.aside; c.y += Math.cos(c.a) * c.aside; }
         }

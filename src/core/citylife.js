@@ -93,7 +93,7 @@ NR.define(function (NR) {
         },
         /** Close a street, or any suitable one, preferably one the player is about to use. Returns the closure, or null if none can be spared. */
         close(kind = this.rand.pick(Object.keys(CLOSED)), lane = null) {
-            const keep = this.needed(), fits = l => l && !l.wild && !l.gate && l.len > 60 && !this.shut.has(l.id) && !keep.has(l.id) && !keep.has(l.twin.id) && !this.mending(l) && this.joined(new Set([...this.shut, l.id, l.twin.id]));
+            const keep = this.needed(), fits = l => l && !l.wild && !l.gate && !l.depot && !(l.twin && l.twin.depot) && l.len > 60 && !this.shut.has(l.id) && !keep.has(l.id) && !keep.has(l.twin.id) && !this.mending(l) && this.joined(new Set([...this.shut, l.id, l.twin.id]));
             if (!lane && this.player && this.rand() < 0.8) lane = this.player.route.pieces.slice(this.player.route.i).find(p => p.from && fits(p));
             for (let k = 0; k < 20 && !lane; k++) { const l = this.rand.pick(this.city.lanes); if (fits(l)) lane = l; }
             if (!lane || !fits(lane)) return null;
@@ -316,7 +316,7 @@ NR.define(function (NR) {
                 this.emit(first ? "board" : "stop", d, { job: j });
             } else if (j.boarding) {
                 const late = Math.max(0, j.time / j.par - 1);
-                if (late > 0.1) j.notes.push("slow trip");
+                if (late > 0.1) j.notes.push("taking too long");
                 j.stars = NR.clamp(Math.round((j.stars - late * 2.5) * 2) / 2, 1, 5);
                 this.pay(d);
             } else if (Math.hypot(c.x - j.at.x, c.y - j.at.y) < 9 && Math.abs(c.vf) < (d.auto ? 0.8 : 1.5)) {
@@ -335,4 +335,10 @@ NR.define(function (NR) {
         /** A mistake while carrying a passenger costs stars. */
         fault(d, stars, note) { const j = d.job; if (j && j.state !== "pickup") { j.stars = Math.max(1, j.stars - stars); if (!j.notes.includes(note)) j.notes.push(note); } }
     });
+    /** Why a ride lost stars, as one sentence for the receipt. The notes are all things somebody did: "running a red light". */
+    NR.rideNote = function (stars, notes) {
+        if (!notes.length) return "Nothing to complain about. Perfect ride!";
+        const lost = 5 - stars, why = notes.length > 1 ? `${notes.slice(0, -1).join(", ")} and ${notes[notes.length - 1]}` : notes[0];
+        return lost < 1 ? `Almost perfect, apart from ${why}.` : `You lost ${lost} ${lost === 1 ? "star" : "stars"} for ${why}.`;
+    };
 });

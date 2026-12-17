@@ -30,7 +30,7 @@ NR.define(function (NR) {
         // ── On foot ───────────────────────────────────────────────────────────
         /** The driver gets out. False while the car is still rolling. */
         stepOut(d) {
-            const c = d.car; if (Math.abs(c.vf) > 1.2 || this.walker) return false;
+            const c = d.car; if (Math.abs(c.vf) > 1.2 || this.walker || c.wreck) return false;
             const cs = Math.cos(c.a), sn = Math.sin(c.a);
             for (const [f, s] of [[0.2, -1.7], [0.2, 1.7], [-3.2, 0], [3.2, 0]]) {
                 const w = { x: c.x + cs * f - sn * s, y: c.y + sn * f + cs * s };
@@ -49,7 +49,7 @@ NR.define(function (NR) {
         stepWalker() {
             const w = this.walker; if (!w) return;
             if (this.stepPassenger()) return;
-            const dt = NR.DT; w.px = w.x; w.py = w.y;
+            const dt = NR.DT; w.px = w.x; w.py = w.y; if (w.held > this.time) w.go = 0;   // under arrest
             w.yaw = NR.wrapAngle(w.yaw + w.turn * 2.3 * dt);
             const back = w.go < -0.1, v = Math.abs(w.go) < 0.1 ? 0 : (w.run ? RUN : STROLL) * Math.min(1, Math.abs(w.go));
             w.vf += NR.clamp(v - w.vf, -18 * dt, 12 * dt); if (w.vf < 0.05) w.vf = 0;

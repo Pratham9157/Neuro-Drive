@@ -40,6 +40,7 @@
             instanced(new T.PlaneGeometry(25, 17).rotateX(-Math.PI / 2).translate(0, 0.05, -4.6), pool, n)];
         spots.forEach((s, i) => { meshes.forEach((m, j) => setInstance(m, i, s[0], s[1], s[2], 1, s[3], j === meshes.length - 1 ? s[4] : 0)); });   // the light lies along a sloping road
         for (const m of meshes) m.count = n;
+        NR.sift(meshes[0], 600); NR.sift(meshes[1]); NR.sift(meshes[2], 900);
         meshes[2].renderOrder = 2;
         group.add(...meshes);
         const set = (lamps, wet) => {
@@ -47,8 +48,8 @@
             pool.opacity = lamps * (wet ? 0.36 : 0.3); pool.visible = lamps > 0.02;
         };
         // Lets one lamp be taken away while it lies broken (repair.js).
-        const kept = meshes.map(m => m.instanceMatrix.array.slice());
-        return Object.assign(set, { spots, poleShape: pole, bulbShape: meshes[1].geometry, steel: meshes[0].material, show(i, on) { meshes.forEach((m, j) => { for (let e = 0; e < 16; e++) m.instanceMatrix.array[i * 16 + e] = on ? kept[j][i * 16 + e] : 0; m.instanceMatrix.needsUpdate = true; }); } });
+        const kept = meshes.map(m => m.full.slice());
+        return Object.assign(set, { spots, poleShape: pole, bulbShape: meshes[1].geometry, steel: meshes[0].material, show(i, on) { meshes.forEach((m, j) => { for (let e = 0; e < 16; e++) m.full[i * 16 + e] = on ? kept[j][i * 16 + e] : 0; m.sieve.stale = true; }); } });
     }
 
     /** Trees at [x, y, size, turn]. */
@@ -58,7 +59,7 @@
         const a = NR.Models.instanced(trunk, own(new T.MeshStandardMaterial({ color: 0x3a2d22, roughness: 1 })), spots.length);
         const b = NR.Models.instanced(crown, own(new T.MeshStandardMaterial({ roughness: 0.95, flatShading: true })), spots.length), col = new T.Color();
         spots.forEach((s, i) => { for (const m of [a, b]) NR.Models.setInstance(m, i, s[0], s[1], s[3], s[2]); b.setColorAt(i, col.setHSL(0.27 + r() * 0.09, 0.32, 0.13 + r() * 0.09)); });
-        a.count = b.count = spots.length; b.castShadow = true;
+        a.count = b.count = spots.length; b.castShadow = true; NR.sift(a, 260); NR.sift(b, 1100);
         group.add(a, b);
     }
 
@@ -73,7 +74,7 @@
 
         own(...x) { this.owned.push(...x); return x[0]; }
         dispose() {
-            this.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
+            this.traverse(o => { if (o.sieve) NR.unsift(o); if (o.geometry) o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); });
             for (const o of this.owned) o.dispose();
         }
 

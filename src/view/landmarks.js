@@ -33,7 +33,7 @@
         cyl(top, bottom, h, color, x, y, z, o = {}) { return this.put(new T.CylinderGeometry(top, bottom, h, o.n || 20, 1).rotateY(o.turn || 0).translate(0, h / 2, 0), color, x, y, z, o); }
         /** A four-sided roof: half-width at the top and at the eaves. */
         roof(top, eaves, h, color, x, y, z) { return this.cyl(top * 1.4142, eaves * 1.4142, h, color, x, y, z, { n: 4, turn: PI / 4 }); }
-        ball(r, color, x, y, z, o) { return this.put(new T.SphereGeometry(r, 18, 12), color, x, y, z, o); }
+        ball(r, color, x, y, z, o) { return this.put(new T.SphereGeometry(r, ...(r < 0.25 ? [6, 4] : r < 0.75 ? [10, 7] : [18, 12])), color, x, y, z, o); }
         dome(r, color, x, y, z, o) { return this.put(new T.SphereGeometry(r, 28, 10, 0, PI * 2, 0, PI / 2), color, x, y, z, o); }
         spin(points, color, x, y, z, o = {}) { return this.put(new T.LatheGeometry(points.map(p => new T.Vector2(p[0], p[1])), o.n || 40), color, x, y, z, o); }
         flat(w, d, color, x, y, z) { return this.put(new T.PlaneGeometry(w, d).rotateX(-PI / 2), color, x, y, z); }

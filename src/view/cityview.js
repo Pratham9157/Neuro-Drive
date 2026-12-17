@@ -25,7 +25,7 @@
             add(new T.CylinderGeometry(0.055, 0.06, 0.12, 6).translate(0, 1.48, 0), 0);
             add(new T.CylinderGeometry(0.19, 0.15, 0.62, 8).scale(0.72, 1, 1.12).translate(0, 1.15, 0), 1);
             for (const s of [-1, 1]) { add(new T.BoxGeometry(0.15, 0.82, 0.14, 1, 6, 1).translate(0, 0.45, s * 0.09), 2, s, 0.85); add(box(0.24, 0.08, 0.12, 0.04, 0.05, s * 0.09), 3, s, 0.85); add(box(0.1, 0.56, 0.1, 0, 1.14, s * 0.255), 1, -s, 1.4); add(box(0.09, 0.12, 0.09, 0, 0.82, s * 0.255), 0, -s, 1.4); }
-            const geo = T.mergeGeometries(parts), R = NR.rng(77), attr = (name, size, fill) => { const a = new T.InstancedBufferAttribute(new Float32Array(max * size), size); for (let i = 0; i < max; i++) a.array.set(fill(i), i * size); geo.setAttribute(name, a); return a; };
+            this.looks = {}; const geo = T.mergeGeometries(parts), R = NR.rng(77), attr = (name, size, fill) => { const a = new T.InstancedBufferAttribute(new Float32Array(max * size), size); for (let i = 0; i < max; i++) a.array.set(fill(i), i * size); geo.setAttribute(name, a); this.looks[name] = a.array; return a; };
             const col = (h, s, l) => { const c = new T.Color().setHSL(h, s, l); return [c.r, c.g, c.b]; };
             attr("shirt", 3, i => i === max - 1 ? [1, 0.2, 0.02] : col(R(), 0.2 + R() * 0.5, 0.18 + R() * 0.45)); attr("pants", 3, () => col(0.58 + R() * 0.1, R() * 0.35, 0.08 + R() * 0.22));
             attr("skin", 3, () => { const t = R(); return col(0.065, 0.45, 0.16 + t * 0.5); }); attr("hair", 3, () => col(0.07, 0.4, 0.03 + R() ** 3 * 0.3));
@@ -43,18 +43,19 @@
             const dome = T.mergeGeometries([new T.ConeGeometry(0.62, 0.26, 8, 1, true).translate(0, 2.06, 0), new T.CylinderGeometry(0.012, 0.012, 0.95, 4, 1, true).translate(0, 1.6, 0)]);
             this.brolly = instanced(dome, new T.MeshStandardMaterial({ roughness: 0.5, side: T.DoubleSide }), max);
             for (let i = 0; i < max; i++) this.brolly.setColorAt(i, new T.Color().setHSL(R(), R() < 0.5 ? 0.6 : 0.05, 0.12 + R() * 0.35));
+            this.walk.full = this.walk.array; NR.sift(this.body, 240); NR.sift(this.brolly, 240); this.walk = { full: this.walk.full };
             this.add(this.body, this.brolly);
         }
         /** One person, for a small group of known size: put() each, then finish(how many). */
-        put(n, x, y, a, phase, stride, h) { setInstance(this.body, n, x, y, a, 1, h); this.walk.array[n * 2] = phase; this.walk.array[n * 2 + 1] = stride; }
-        finish(n) { this.body.count = n; this.body.instanceMatrix.needsUpdate = this.walk.needsUpdate = true; }
+        put(n, x, y, a, phase, stride, h) { setInstance(this.body, n, x, y, a, 1, h); this.walk.full[n * 2] = phase; this.walk.full[n * 2 + 1] = stride; }
+        finish(n) { this.body.count = n; }
         /** part: shirt, pants, skin or hair (which is also the shoes). */
-        paint(i, part, rgb) { this.body.geometry.attributes[part].array.set(rgb, i * 3); }
+        paint(i, part, rgb) { this.looks[part].set(rgb, i * 3); }
         /** Somebody who has been knocked down: p.hurt says how high their middle is and how far they have turned over. */
         lie(n, p, k, ground) {
             const h = p.hurt, x = NR.lerp(p.px, p.x, k), y = NR.lerp(p.py, p.y, k), a = NR.lerpAngle(p.pa, p.a, k), t = NR.lerp(h.ptilt, h.tilt, k), s = Math.sin(t) * 0.9;
             setInstance(this.body, n, x + Math.cos(a) * s, y + Math.sin(a) * s, a, 1, ground(x, y) + NR.lerp(h.pz, h.z, k) - 0.9 * Math.cos(t) + (h.state !== "carried" && this.path && this.path(x, y) ? 0.14 : 0), t); setInstance(this.brolly, n, 0, 0, 0, 0, -9);
-            this.walk.array[n * 2] = h.flail; this.walk.array[n * 2 + 1] = h.state === "carried" ? 0 : -3;
+            this.walk.full[n * 2] = h.flail; this.walk.full[n * 2 + 1] = h.state === "carried" ? 0 : -3;
         }
         /** extras: passengers, { px, py, a, near, look } and walk when on the move. `look` picks their clothes, so they keep them. idle: people who only stand about. beast: the monster while people can see it, and they all point at it. */
         update(sim, k, rain, extras, idle, time, beast) {
@@ -63,7 +64,7 @@
             const put = (x, y, a, phase, stride, h, size = 1) => {
                 h += ground(x, y);
                 setInstance(this.body, n, x, y, a, size, h); setInstance(this.brolly, n, x + Math.cos(a) * 0.16 + Math.sin(a) * -0.2, y + Math.sin(a) * 0.16 + Math.cos(a) * 0.2, a, size, h);
-                this.walk.array[n * 2] = phase; this.walk.array[n * 2 + 1] = stride; n++;
+                this.walk.full[n * 2] = phase; this.walk.full[n * 2 + 1] = stride; n++;
             };
             for (const p of sim.people) {
                 if (p.hurt) { if (p.hurt.state === "inside") put(0, 0, 0, 0, 0, -9, 0); else { this.lie(n, p, k, ground); n++; } continue; }
@@ -78,7 +79,6 @@
             n = first + SPARE - 1; while (n < this.max - 1) put(0, 0, 0, 0, 0, -9, 0);
             if (!extras.some(w => w.me)) put(0, 0, 0, 0, 0, -9, 0);
             n = this.max; this.body.count = n; this.brolly.count = rain ? n : 0;
-            this.body.instanceMatrix.needsUpdate = this.brolly.instanceMatrix.needsUpdate = this.walk.needsUpdate = true;
         }
     }
 
@@ -123,10 +123,10 @@
             this.crowd = new People(330); this.print = new NR.Footprint(this.cityscape, city); this.watchers = this.lookouts(city); this.bubbles = []; this.words = new Map(); this.parked = new TrafficView(Math.max(420, city.parked.length + 1));
             this.parked.update(new Float32Array(city.parked.flatMap(c => [c.x, c.y, c.a, c.type, 0])), 0, lift);
             for (const parts of this.parked.kinds) { parts[0].castShadow = false; parts[3].visible = parts[4].visible = false; }   // lights off
-            this.cabs = []; this.flair = new NR.Cosmetics(this); this.works = new Map(); this.repairs = new NR.Repairs(this, this.cityscape); this.rescue = new NR.Rescues(this, this.cityscape); this.lots = new Map(); this.away = new Set(); const nth = [0, 0]; for (const c of city.parked) this.lots.set(c, nth[c.type]++);
+            this.cabs = []; this.flair = new NR.Cosmetics(this); this.works = new Map(); this.repairs = new NR.Repairs(this, this.cityscape); this.rescue = new NR.Rescues(this, this.cityscape); this.lots = new Map(); this.away = new Set(); const nth = [0, 0]; for (const c of city.parked) this.lots.set(c, nth[c.type]++); NR.chunkAll(this.cityscape);
             // Headlight pools on the road for everyday traffic. Far cheaper than real lights, and at this size nobody can tell.
             this.beamPool = instanced(new T.PlaneGeometry(13, 6).rotateX(-Math.PI / 2).translate(8, 0.06, 0), new T.MeshBasicMaterial({ map: NR.glowTex(), color: 0xfff0d0, transparent: true, opacity: 0.3, blending: T.AdditiveBlending, depthWrite: false }), 140);
-            this.beamPool.renderOrder = 2;
+            this.beamPool.renderOrder = 2; NR.sift(this.beamPool, 500);
 
             // The planned route, as a ribbon of moving chevrons.
             const g = new T.BufferGeometry(), uv = new Float32Array(RIBBON * 4), idx = [];
@@ -157,7 +157,7 @@
         },
 
         /** Shows or hides a parked car in its row. A crash takes it out of there, and the crane brings it back. */
-        park(c, on) { const i = this.lots.get(c), L = this.lift(c.x, c.y, c.a); for (const p of this.parked.kinds[c.type]) { setInstance(p, i, c.x, c.y, c.a, on ? 1 : 0, on ? L.h : -9, L.p); p.instanceMatrix.needsUpdate = true; } },
+        park(c, on) { const i = this.lots.get(c), L = this.lift(c.x, c.y, c.a); for (const p of this.parked.kinds[c.type]) setInstance(p, i, c.x, c.y, c.a, on ? 1 : 0, on ? L.h : -9, L.p); },
         /** How a loose car lies, for drawing. */
         lying(c, k) { const w = c.wreck, roll = NR.lerp(w.proll, w.roll, k); return { roll, b: NR.carMiddle(c), rise: NR.carRise(c, roll) + NR.lerp(w.pz, w.z, k), flash: w.bad && !w.held && !w.burnt, colour: w.char > 0.02 ? (c.ash = c.ash || new T.Color()).copy(c.home ? this.parked.colourOf(c.type, this.lots.get(c)) : this.traffic.colourOf(c.type, this.cabNo.get(c) || 0)).lerp(SOOT, w.char) : null }; },
 
@@ -176,8 +176,8 @@
             this.traffic.update(data, time, (x, y, a) => this.lift(x, y, a), loose); this.cityscape.farLights.cars(data, (x, y) => sim.city.ground(x, y));
             for (const q of sim.closures) if (q.ready && !this.works.has(q)) { const b = q.lane.bridge, p = new NR.ClosureProps(q, b && (x => sim.city.deck(b, q.x + Math.cos(q.lane.a) * x))); this.works.set(q, p); this.cityLayer.add(p); }
             for (const [q, p] of this.works) if (sim.closures.includes(q)) p.animate(time, this); else { this.cityLayer.remove(p); p.dispose(); this.works.delete(q); }
-            this.repairs.update(sim, k, dt, time); this.rescue.update(sim, k, dt, time);
-            this.beamPool.count = n; this.beamPool.instanceMatrix.needsUpdate = true; this.beamPool.material.opacity = 0.34 * this.env.lamps;
+            this.repairs.update(sim, k, dt, time); this.rescue.update(sim, k, dt, time); if (this.cityscape.depot) this.cityscape.depot.update(sim, dt);
+            this.beamPool.count = n; this.beamPool.material.opacity = 0.34 * this.env.lamps;
             while (this.cabs.length < sim.drivers.length) { const mine = sim.drivers[this.cabs.length] === sim.player, c = cab(mine ? 0xff7a1f : 0xe9eef0, mine); this.cabs.push(c); this.cityLayer.add(c); }
             let pose = null;
             const waiting = [];

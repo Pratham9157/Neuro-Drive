@@ -187,6 +187,9 @@ body[data-mode="city"].city-map-on .panel.right { max-height: calc(100vh - 316px
 #cityMenu h2:first-child { margin-top: 0; }
 
 /* What the last ride paid */
+/* Arrested: the lights go out for a moment. */
+body.arrested::after { content: ""; position: fixed; inset: 0; z-index: 3; background: #05070a; pointer-events: none; animation: arrested 1.8s ease-out forwards; }
+@keyframes arrested { 0%, 35% { opacity: 1; } 100% { opacity: 0; } }
 #receipt { position: fixed; left: 50%; top: 112px; width: 340px; transform: translate(-50%, -14px); opacity: 0; visibility: hidden; transition: transform .3s ease-out, opacity .2s, visibility .3s; padding: 18px 22px; background: #f4efe2; color: #221c12; border-radius: 4px; box-shadow: 0 10px 34px rgba(0, 0, 0, .5); z-index: 4; text-align: center; }
 #receipt.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; }
 #receipt h2 { font-size: 22px; }

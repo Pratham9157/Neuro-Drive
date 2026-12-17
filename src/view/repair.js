@@ -76,14 +76,14 @@
                 if (!sim.crews.some(c => c.lamp === p && c.phase === "work")) { g.tip(g.flat * (fall - bounce)); g.bulb.material.color.setScalar(t < 0.7 && Math.sin(t * 60) > 0 ? 2 : 0.05); }
             }
             let n = 0;
-            for (const c of sim.crews) { if (!this.sites.has(c)) this.sites.set(c, this.open()); n = this.site(c, this.sites.get(c), k, dt, time, n); }
-            for (const [c, s] of this.sites) if (!sim.crews.includes(c)) { this.remove(s.truck, ...s.ends); this.spare = s; this.sites.delete(c); }
+            for (const c of sim.crews) { if (!this.sites.has(c)) this.sites.set(c, this.open(c)); n = this.site(c, this.sites.get(c), k, dt, time, n); }
+            for (const [c, s] of this.sites) if (!sim.crews.includes(c)) { if (!c.unit) this.remove(s.truck); this.remove(...s.ends); this.spare = s; this.sites.delete(c); }
             this.men.finish(n);
         }
-        open() { const s = this.spare || { truck: truck(), ends: [barrier(), barrier()] }; this.spare = null; s.up = 0; this.add(s.truck, ...s.ends); return s; }
+        open(c) { const s = this.spare || { ends: [barrier(), barrier()] }; this.spare = null; s.up = 0; s.walks = null; if (c.unit) s.truck = this.view.rescue.model(c.unit); else this.add(s.truck = truck()); s.truck.rest = null; this.add(...s.ends); return s; }
         site(c, s, k, dt, time, n) {
             const t = c.truck, x = NR.lerp(t.px, t.x, k), y = NR.lerp(t.py, t.y, k), a = NR.lerpAngle(t.pa, t.a, k), L = this.view.lift(x, y, a), g = s.truck, work = c.phase === "work", u = work ? c.t : c.phase === "leave" ? 99 : 0, p = c.lamp, pole = this.poles.get(p);
-            g.position.set(x, L.h, y); g.rotation.set(0, -a, L.p); g.updateMatrixWorld();
+            g.position.set(x, L.h + NR.Depot.rise(this.scape.city, x, y), y); g.rotation.order = "YZX"; g.rotation.set(0, -a, L.p); g.updateMatrixWorld();
             g.beacons.forEach((m, i) => m.material.color.setRGB(...((time * 2.2 + i * 0.5) % 1 < 0.45 ? [2.2, 0.9, 0.05] : [0.2, 0.09, 0.02])));
             // ── The crane ──
             const tip = this.at = this.at || new T.Vector3(), rest = REST; let drop = 0.35;

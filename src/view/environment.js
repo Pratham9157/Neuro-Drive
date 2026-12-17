@@ -31,7 +31,7 @@
                 sunDir: { value: new T.Vector3(0, 1, 0) }, moonDir: { value: new T.Vector3(0, 1, 0) }, sunUp: { value: 1 }, moonUp: { value: 0 }, stars: { value: 1 }, cloud: { value: 0 }, time: { value: 0 }
             };
             const skyMat = new T.ShaderMaterial({
-                side: T.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: this.uniforms,
+                side: T.BackSide, depthWrite: false, fog: false, uniforms: this.uniforms,
                 vertexShader: `varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }`,
                 fragmentShader: `varying vec3 vD; uniform vec3 top,mid,low,sunCol,sunDir,moonDir; uniform float stars,cloud,time,sunUp,moonUp;
                     float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -64,7 +64,8 @@
                     gl_FragColor=vec4(c,1.); }`
             });
             this.sky = new T.Mesh(new T.SphereGeometry(10, 48, 32), skyMat);
-            this.sky.renderOrder = -10; this.sky.frustumCulled = false;
+            this.sky.renderOrder = 100;   // after everything solid, so that only the sky you can see is worked out
+            this.sky.frustumCulled = false;
             scene.add(this.sky);
             this.skyScene = new T.Scene(); this.skyScene.add(new T.Mesh(this.sky.geometry, skyMat));
             this.pmrem = new T.PMREMGenerator(renderer);

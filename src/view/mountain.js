@@ -231,7 +231,7 @@
             const stone = instanced(new T.DodecahedronGeometry(1, 0).scale(1.3, 0.8, 1), new T.MeshStandardMaterial({ color: 0x77726a, roughness: 1, flatShading: true }), rocks.length);
             pines.forEach((p, i) => { setInstance(tree, i, p[0], p[2], p[4], p[3], p[1]); setInstance(trunk, i, p[0], p[2], p[4], p[3], p[1]); tree.setColorAt(i, col.setHSL(0.34 + r() * 0.07, 0.34, 0.1 + r() * 0.07)); });
             rocks.forEach((p, i) => setInstance(stone, i, p[0], p[2], p[4], p[3], p[1]));
-            tree.count = trunk.count = pines.length; stone.count = rocks.length; tree.castShadow = true; this.add(tree, trunk, stone);
+            tree.count = trunk.count = pines.length; stone.count = rocks.length; tree.castShadow = true; NR.sift(tree); NR.sift(trunk, 260); NR.sift(stone, 700); this.add(tree, trunk, stone);
         }
 
         light(lamps, wet) { this.lampSet(lamps, wet); this.night.value = lamps; this.glowMat.color.setScalar(0.5 + lamps * 1.2); this.signMat.color.setScalar(0.6 + lamps * 0.7); this.mat.roughness = wet ? 0.45 : 0.8; }

@@ -53,6 +53,7 @@
             box({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 }, 9, b.kind === "park" ? look.park : b.kind === "block" ? look.block : look.plaza);
             if (b.kind === "park") { const r = NR.rng(8); g.fillStyle = look.tree; for (let i = 0; i < 46; i++) { const x = r.range(b.x0 + 10, b.x1 - 10), y = r.range(b.y0 + 10, b.y1 - 10); g.beginPath(); g.arc(x, y, r.range(3, 6), 0, 7); g.fill(); } }
         }
+        if (city.depot) for (const h of city.depot.houses) box({ x0: city.depot.rear, x1: city.depot.front, y0: Math.min(h.hall[0], h.rest[0]), y1: Math.max(h.hall[1], h.rest[1]) }, 2, look.block);
         // Streets: an edge first, then the road on top of it, so that junctions join up.
         const streets = new Path2D(), hill = new Path2D(), pass = r => r.pts.filter(o => !(r.tunnel && o.s > r.tunnel[0] && o.s < r.tunnel[1]));
         for (const l of city.lanes) if (l.k < 2 && !l.hill) { streets.moveTo(l.from.x, l.from.y); streets.lineTo(l.to.x, l.to.y); }
@@ -105,6 +106,7 @@
         for (const m of names) beside(m.q.name, m.x, m.y, full ? 13.5 : 11.5, look.text, (m.pick || m.on || m.over ? R * 1.28 : R) + 4, { weight: m.pick || m.on || m.over ? 700 : 600, must: m.pick || m.over });
         if (goal && !(j && j.sight && j.state === "ride")) beside(!j ? focus.target.name : `${j.state === "pickup" ? "Pick up" : "Drop off"} ${j.who}`, gx, gy - 12, full ? 13.5 : 12, look.text, 14, { weight: 700, must: true });
         if (full) beside(sim.walker ? "Your taxi" : focus === sim.player ? "You" : "Robotaxi", X, Y, 13.5, look.text, 14, { weight: 700, must: true });
+        if (city.depot) for (const q of city.depot.houses) beside(q.name, mx(q.x), my(q.y), full ? 11.5 : 10.5, look.text, full ? 12 : 10);
         if (full) {
             for (const q of city.station) if (q.id !== "view") { const x = mx(q.x), y = my(q.y); if (beside(cap(q.name), x, y, 11.5, look.hill, 7)) { dot(q.x, q.y, 3.6, look.ring); dot(q.x, q.y, 2.5, look.hill); } }
             const onStreet = ([x, y]) => city.lanes.some(l => l.k < 2 && !l.hill && Math.abs((l.axis ? l.from.x : l.from.y) - (l.axis ? x : y)) < 2 && (l.axis ? y > l.from.y && y < l.to.y : x > l.from.x && x < l.to.x));
@@ -127,9 +129,13 @@
             const hot = m.pick || m.over || m.on, s = hot ? R * 1.28 : R; g.globalAlpha = gone.includes(m.q) ? 0.5 : 1; g.shadowColor = look.ink; g.shadowBlur = 5; g.shadowOffsetY = 1.5; g.fillStyle = hot && look === NIGHT ? "#fff" : look.ring; g.beginPath(); g.arc(m.x, m.y, s, 0, 7); g.fill(); g.shadowColor = "transparent"; g.shadowBlur = g.shadowOffsetY = 0;
             g.fillStyle = m.pick || m.on ? TARGET : m.q.id === "summit" || m.q.id === "monster" ? GREEN : look.pin; g.beginPath(); g.arc(m.x, m.y, s - (full ? 2 : 1.6), 0, 7); g.fill(); NR.sightPicture(g, m.q.id, m.x, m.y, s * 1.16, m.pick || m.on ? "#fff" : look.glyph); g.globalAlpha = 1;
         }
+        if (city.depot) for (const q of city.depot.houses) {
+            const x = mx(q.x), y = my(q.y), s = full ? 8.5 : 7; if (x < -s || x > w + s || y < -s || y > h + s) continue;
+            g.fillStyle = q.id === "maintenance" ? PICK : q.id === "police" ? "#2a62f0" : "#d02a2a"; g.beginPath(); g.roundRect(x - s, y - s, s * 2, s * 2, 3); g.fill(); g.font = `700 ${s * 1.5}px ${FONT}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#fff"; g.fillText(q.mark, x, y + 0.8);
+        }
         if (sim.draw) { const q = sim.shipAt(), x = mx(q.x), y = my(q.y), s = full ? 10 : 8; g.fillStyle = look.chip; g.beginPath(); g.arc(x, y, s, 0, 7); g.fill(); NR.sightPicture(g, "ship", x, y, s * 1.35, look.sea); }
         for (const d of sim.drivers) if (d !== focus) { dot(d.car.x, d.car.y, 4.6, look.ring); dot(d.car.x, d.car.y, 3.3, d === sim.player ? TARGET : "#18a3b8"); }
-        for (const q of sim.rescues) { dot(q.car.x, q.car.y, 5, look.ring); dot(q.car.x, q.car.y, 3.6, q.kind === "crane" ? PICK : now % 600 < 300 ? "#e0202c" : "#2a62f0"); }
+        for (const q of sim.rescues) { dot(q.car.x, q.car.y, 5, look.ring); dot(q.car.x, q.car.y, 3.6, q.kind === "crane" ? PICK : !q.car.siren || now % 600 < 300 ? "#e0202c" : "#2a62f0"); }
         if (sim.walker) { dot(sim.walker.x, sim.walker.y, 5.5, "#fff"); dot(sim.walker.x, sim.walker.y, 4, TARGET); }
         if (goal) { const lift = Math.abs(Math.sin(now / 420)) * 3; g.save(); g.translate(gx, gy); g.fillStyle = look.ink; g.beginPath(); g.ellipse(0, 0, 5, 2.4, 0, 0, 7); g.fill(); g.translate(0, -lift); g.fillStyle = shade; g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-3, -6, -8, -8.5, -8, -14); g.arc(0, -14, 8, PI, 0); g.bezierCurveTo(8, -8.5, 3, -6, 0, 0); g.stroke(); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(0, -14, 3.2, 0, 7); g.fill(); g.restore(); }
         // The car itself is an arrow, so that the map also says which way it is going.

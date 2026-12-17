@@ -112,6 +112,7 @@ NR.define(function (NR) {
                     l.next.push(Object.assign(p, { rank: t === 3 ? 2 : t, src: l, lane }));
                 }
             }
+            this.depot = this.summit && NR.depot ? NR.depot(this) : null;
             this.setLights("all");
             this.placeSights(rects);
             this.parkCars(r);
@@ -161,10 +162,11 @@ NR.define(function (NR) {
 
         parkCars(r) {
             this.parked = []; this.hash = new Map();
-            for (const l of this.kerbs) for (let s = 14; s < l.len - 16; s += 6.6) {
+            for (const l of this.lanes.filter(q => !q.through)) for (let s = 14; s < l.len - 16; s += 6.6) {
                 if (r() > 0.34) continue;
                 const p = l.at(s), o = 5.75 - G.lane, type = r() < 0.7 ? 0 : 1;
                 const c = { x: p.x - Math.sin(p.a) * o, y: p.y + Math.cos(p.a) * o, a: p.a + r.range(-0.02, 0.02), type, length: type ? 5.2 : 4.5, width: type ? 2.1 : 1.95, vf: 0 }, k = this.key(c.x, c.y);
+                if (l.depot) continue;                             // the fire engines have to get out
                 if (this.summit && this.sights.some(q => [q.at, q.alt].some(t => Math.hypot(t.px - c.x, t.py - c.y) < 6))) continue;   // keep the kerb clear where passengers get in
                 this.parked.push(c);
                 if (!this.hash.has(k)) this.hash.set(k, []);

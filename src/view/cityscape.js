@@ -82,7 +82,7 @@
             super();
             this.city = city; this.rand = NR.rng(41); this.lit = { value: 1 }; this.boxes = []; this.roofs = []; this.signs = []; this.treeSpots = []; this.shown = new Uint8Array(2048).fill(9);
             this.streets(); this.lines(); this.add(this.junctions = new T.Group()); this.blocks(); this.horizon(); this.park(); this.plaza(); this.seafront();
-            this.add(this.sights = new NR.Landmarks(city, this.treeSpots)); this.add(this.river = new NR.River(city, this), this.hill = new NR.Mountain(city, this)); this.add(new NR.Barriers(city, this.hill.posts));
+            this.add(this.sights = new NR.Landmarks(city, this.treeSpots)); this.add(this.river = new NR.River(city, this), this.hill = new NR.Mountain(city, this)); this.add(new NR.Barriers(city, this.hill.posts)); if (city.depot) this.add(this.depot = new NR.Depot(city, this));
             this.build(); this.neon(); this.setLights(); this.lamps();
             this.treeSpots = this.treeSpots.filter(([x, y]) => !this.inView(x, y));
             NR.treeMeshes(this, this.treeSpots, this.rand);
@@ -131,7 +131,7 @@
 
         /** What stands and is painted at junctions: lights with zebra crossings, or a broken give-way line. Call again after city.setLights(). */
         setLights() {
-            for (const o of this.junctions.children) { o.geometry.dispose(); if (o.dispose) o.dispose(); }
+            for (const o of this.junctions.children) { if (o.sieve) NR.unsift(o); o.geometry.dispose(); if (o.dispose) o.dispose(); }
             this.junctions.clear();
             const white = [], bar = (x, y, k, along, across) => white.push(flat(k % 2 ? across : along, k % 2 ? along : across).translate(x, this.city.ground(x, y) + 0.035, y));
             for (const l of this.city.lanes) {
@@ -141,7 +141,7 @@
                     for (let o = -6.3; o <= 6.4; o += 1.05) { const q = l.at(l.len - 0.5); bar(q.x + rx * (o - G.lane), q.y + ry * (o - G.lane), l.k2, 2.7, 0.52); }
                 } else if (l.to.ways > 2) for (let o = -1.8; o <= 1.9; o += 0.9) bar(p.x + ux * 1.2 + rx * o, p.y + uy * 1.2 + ry * o, l.k2, 0.4, 0.5);
             }
-            if (white.length) { const m = new T.Mesh(T.mergeGeometries(white), this.lineMat); m.receiveShadow = true; this.junctions.add(m); }
+            if (white.length) { const m = new T.Mesh(T.mergeGeometries(white), this.lineMat); m.receiveShadow = m.userData.moves = true; this.junctions.add(m); }
             this.signals();
         }
 
@@ -182,6 +182,8 @@
                 this.boxes.push({ x, y, w: r.range(15, 30), d: r.range(15, 30), h: r.range(9, 20) + r() ** 3 * 75, at: 0, seed: r(), shop: 0, tint: [v, v, v * 1.02] });
             }
             for (let i = 0; i < 260; i++) { const s = r.int(3), o = r.range(16, 30); this.treeSpots.push(s === 0 ? [B.x0 - o, r.range(B.y0, B.y1), r.range(0.8, 1.4), r() * 6] : s === 1 ? [V.x1 + 6 + o, r.range(B.y0 - 130, B.y0 + 60), r.range(0.8, 1.4), r() * 6] : [r.range(B.x0, B.x1), B.y0 - o, r.range(0.8, 1.4), r() * 6]); }
+            const Y = this.city.depot && this.city.depot.yard;     // the emergency services stand here
+            if (Y) { this.boxes = this.boxes.filter(b => b.x + b.w / 2 < Y.x0 - 2 || b.x - b.w / 2 > Y.x1 || b.y + b.d / 2 < Y.y0 - 4 || b.y - b.d / 2 > Y.y1 + 4); this.treeSpots = this.treeSpots.filter(([x, y]) => x < Y.x0 - 2 || x > Y.x1 || y < Y.y0 - 3 || y > Y.y1 + 3); }
             const grass = speckle("#39422f", 34, 70); this.landMat = new T.MeshStandardMaterial({ map: grass, roughness: 1 });   // river.js lays the land, since the river cuts it in two
         }
 
@@ -231,7 +233,7 @@
                 setInstance(poles, i, x, y, l.k2 * Math.PI / 2);
                 for (let b = 0; b < 6; b++) { const o = b < 3 ? 5.9 : 0.3, h = (b < 3 ? 5.5 : 3) + 0.37 - (b % 3) * 0.37; setInstance(this.bulbs, i * 6 + b, x - ux * 0.13 + uy * o, y - uy * 0.13 - ux * o, 0, 1, h); this.bulbs.setColorAt(i * 6 + b, new T.Color(0, 0, 0)); }
             });
-            poles.count = n; this.bulbs.count = n * 6; poles.castShadow = true;
+            poles.count = n; this.bulbs.count = n * 6; poles.castShadow = true; NR.sift(poles, 420); NR.sift(this.bulbs, 420);
             this.junctions.add(poles, this.bulbs);
         }
         updateSignals(time) {
@@ -255,8 +257,9 @@
             for (const l of this.city.lanes) if (!l.hill) for (let s = l.k < 2 ? 12 : 27, i = 0; s < l.len - 6; s += 30, i++) {
                 const at = o => { const p = l.at(s + o), d = G.half - G.lane + 0.8; return [p.x - l.uy * d, p.y + l.ux * d]; };
                 if (l.gate && Math.abs(at(0)[0] - this.city.draw.mid) < this.city.draw.hinge + 5) continue;   // that part of the road lifts
-                if (!this.inView(...at(0))) { const p = at(0), G = this.city.ground, u = Math.cos(l.a) * 2; spots.push([...p, l.a, G(...p), l.bridge ? Math.atan2(G(p[0] + u, p[1]) - G(p[0] - u, p[1]), 4) : 0]); }
-                if (!l.bridge && s + 15 < l.len - 12) this.treeSpots.push([...at(15), this.rand.range(0.6, 0.85), this.rand() * 6]);
+                const free = o => !(this.city.depot && this.city.depot.clear(...at(o)));
+                if (free(0) && !this.inView(...at(0))) { const p = at(0), G = this.city.ground, u = Math.cos(l.a) * 2; spots.push([...p, l.a, G(...p), l.bridge ? Math.atan2(G(p[0] + u, p[1]) - G(p[0] - u, p[1]), 4) : 0]); }
+                if (!l.bridge && s + 15 < l.len - 12 && free(15)) this.treeSpots.push([...at(15), this.rand.range(0.6, 0.85), this.rand() * 6]);
             }
             this.lampSet = NR.lampMeshes(this, spots);
             this.shimmer(spots);

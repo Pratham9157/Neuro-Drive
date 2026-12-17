@@ -27,15 +27,17 @@
             this.scene.add(this.headlight, this.headlight.target);
             this.buildBeams(); this.buildEffects(); this.buildPickups();
 
-            this.composer = new T.EffectComposer(this.renderer, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 }));
+            this.composer = new T.EffectComposer(this.renderer, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 2 }));
             this.composer.addPass(new T.RenderPass(this.scene, this.camera));
             this.bloom = new T.UnrealBloomPass(new T.Vector2(4, 4), 0.4, 0.55, 0.95);
+            // The glow is soft anyway: half the size looks the same and costs a quarter.
+            const size = this.bloom.setSize.bind(this.bloom); this.bloom.setSize = (w, h) => { const k = this.quality === "high" ? 1 : 2; size(Math.ceil(w / k), Math.ceil(h / k)); };
             this.composer.addPass(this.bloom); this.composer.addPass(new T.OutputPass());
             this.mode = "chase"; this.orbit = 0; this.fov = 58; this.shake = 0; this.snap = true;
             this.look = new T.Vector3(); this.heading = 0;
             this.turn = { yaw: 0, pitch: 0, zoom: 1, used: false, idle: 0 };   // how far the player has dragged the view round
             this.hour = 19.1; this.rain = false; this.baseH = 0; this.tilt = 0;
-            this.quality = "auto"; this.scale = 1; this.slow = 0; this.fast = 0; this.frameMs = 16;
+            this.quality = "auto"; this.scale = 1; this.best = 1; this.slow = 0; this.fast = 0; this.frameMs = 16; this.idle = false;
             addEventListener("resize", () => this.resize());
             this.resize();
         }
@@ -62,18 +64,23 @@
         }
 
         setQuality(q) {
-            this.quality = q; this.scale = q === "low" ? 0.65 : 1;
+            this.quality = q; this.scale = q === "low" ? 0.65 : q === "cool" ? 0.8 : 1; this.best = 1; this.slow = this.fast = 0;
+            for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) { t.samples = q === "high" ? 4 : 2; t.dispose(); }
             this.renderer.shadowMap.enabled = this.env.sun.castShadow = q !== "low";
             this.resize();
         }
 
-        /** In auto mode, trade resolution for smoothness when the machine struggles. */
+        /** In auto mode, trade resolution for smoothness when the machine struggles, and take it back once it copes. `idle`: the app draws fewer frames on purpose. */
         adapt(dt) {
+            if (this.idle || dt <= 0) { this.slow = this.fast = 0; return; }
             this.frameMs = NR.lerp(this.frameMs, dt * 1000, 0.05);
             if (this.quality !== "auto" || dt > 0.25) return;
+            this.fast = this.frameMs < 19 ? this.fast + dt : 0;
+            if (this.fast > 10 && this.scale < this.best) { this.scale = Math.min(this.best, this.scale + 0.15); this.fast = 0; this.raised = performance.now(); if (this.scale >= 0.65) this.env.sun.castShadow = true; return this.resize(); }
             this.slow = this.frameMs > 25 ? this.slow + dt : 0;
             if (this.slow > 1.5 && this.scale > 0.5) {
                 this.scale = Math.max(0.5, this.scale - 0.15); this.slow = 0;
+                if (performance.now() - (this.raised || -1e9) < 15000) this.best = this.scale;   // that was too much for it: do not try again
                 if (this.scale < 0.65) this.env.sun.castShadow = false;
                 this.resize();
             }
@@ -366,7 +373,7 @@
             this.updateEffects(dt);
             this.bloom.strength = 0.08 + this.env.lamps * (this.inCity ? 0.22 + high * 0.14 : 0.2); if (this.inCity) this.land.farLights.look(this.renderer.domElement.height, this.scene.fog.density);
             this.renderer.toneMappingExposure = this.env.expo;
-            this.adapt(dt);
+            this.adapt(dt); NR.siftAll(this.camera, this.env.sun.target.position.x, this.env.sun.target.position.z);
             this.composer.render(dt);
         }
     }

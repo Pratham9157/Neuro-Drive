@@ -94,13 +94,13 @@
         const c = Math.cos(a) * scale, s = Math.sin(a) * scale, u = slope ? Math.cos(slope) : 1, v = slope ? Math.sin(slope) : 0;
         m4[0] = c * u; m4[1] = v * scale; m4[2] = s * u; m4[3] = 0; m4[4] = -c * v; m4[5] = scale * u; m4[6] = -s * v; m4[7] = 0;
         m4[8] = -s; m4[9] = 0; m4[10] = c; m4[11] = 0; m4[12] = x; m4[13] = height; m4[14] = y; m4[15] = 1;
-        mesh.instanceMatrix.array.set(m4, i * 16);
+        if (mesh.full) { mesh.full.set(m4, i * 16); mesh.sieve.stale = true; } else mesh.instanceMatrix.array.set(m4, i * 16);   // see sift.js
     }
     /** The same for a car that has been rolled by `roll` about its length. Its middle is b above its wheels and has come up by `rise`. Returns the matrix. */
     function setRolled(mesh, i, x, y, a, height, slope, { roll, rise, b }) {
         const c = Math.cos(a), s = Math.sin(a), u = Math.cos(slope), v = Math.sin(slope), k = Math.cos(roll), q = Math.sin(roll), Y = [-c * v, u, -s * v], Z = [-s, 0, c], up = Y.map((n, j) => k * n + q * Z[j]), side = Z.map((n, j) => k * n - q * Y[j]);
         m4.set([c * u, v, s * u, 0, ...up, 0, ...side, 0, x - b * up[0], height + b + rise - b * up[1], y - b * up[2], 1]);
-        mesh.instanceMatrix.array.set(m4, i * 16); return m4;
+        if (mesh.full) { mesh.full.set(m4, i * 16); mesh.sieve.stale = true; } else mesh.instanceMatrix.array.set(m4, i * 16); return m4;
     }
     function instanced(geo, mat, max) {
         const m = new T.InstancedMesh(geo, mat, max);
@@ -119,6 +119,7 @@
                 const parts = [instanced(g.body, bodyMat, max), instanced(g.glass, glassMat, max), instanced(g.dark, darkMat, max), instanced(g.head, headMat, max), instanced(g.tail, tailMat, max)];
                 parts[0].castShadow = true;
                 for (let i = 0; i < max; i++) parts[0].setColorAt(i, paint[(i * 5 + name.length) % paint.length]);
+                for (const [i, far] of [420, 420, 130, 600, 600].entries()) NR.sift(parts[i], far);
                 this.add(...parts);
                 return parts;
             });

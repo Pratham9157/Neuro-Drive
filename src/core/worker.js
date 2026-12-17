@@ -60,7 +60,7 @@ NR.define(function (NR) {
             clearTimeout(loop);
             if (!background || !trainer) return;
             const t0 = now();
-            advance(0.03, 22);
+            advance(0.03, 8);                                      // never more than about a quarter of one processor core: somebody is playing meanwhile
             loop = setTimeout(spin, Math.max(4, 30 - (now() - t0)));
         }
 

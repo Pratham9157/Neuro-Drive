@@ -122,8 +122,8 @@ NR.define(function (NR) {
 
     class CitySim {
         constructor({ city, seed = 1, cars = 85, people = 150, grip = 1, school = false, jumpy = false }) {
-            Object.assign(this, { city, grip, school, jumpy, net: null, feel: new Float64Array(NR.CITY_INPUTS.length), time: 0, tick: 0, rand: NR.rng(seed), events: [], drivers: [], cars: [], people: [], movers: [], player: null, near: [], honked: 0, claims: new Map(), closures: [], riders: [], shut: new Set(), walls: [], hazards: false, hazardAt: 25, walker: null, footprint: null, draw: null, posts: null, lamps: null, crews: [], real: false, help: true, watched: null, loose: [], wrecks: [], rescues: [], fallen: [], stains: [] });
-            this.draw = this.startBridge(); this.cable = this.startCable();
+            Object.assign(this, { city, grip, school, jumpy, net: null, feel: new Float64Array(NR.CITY_INPUTS.length), time: 0, tick: 0, rand: NR.rng(seed), events: [], drivers: [], cars: [], people: [], movers: [], player: null, near: [], honked: 0, claims: new Map(), closures: [], riders: [], shut: new Set(), walls: [], hazards: false, hazardAt: 25, walker: null, footprint: null, draw: null, posts: null, lamps: null, crews: [], real: false, help: true, watched: null, loose: [], wrecks: [], rescues: [], fallen: [], stains: [], fleet: null });
+            this.draw = this.startBridge(); this.cable = this.startCable(); this.fleet = this.startFleet();
             for (let i = 0; i < cars; i++) {
                 const roll = this.rand(), type = roll < 0.62 ? 0 : roll < 0.94 ? 1 : 2;
                 const c = { id: i, type, length: SIZES[type][0], width: SIZES[type][1], v0: this.rand.range(10.5, 14), vf: 8, acc: 0, stun: 0, wait: 0, signal: 0, rank: 0, see: { gap: SEE, gapV: 0, who: null, stop: SEE, why: "" }, x: 0, y: 0, a: 0 };
@@ -409,6 +409,7 @@ NR.define(function (NR) {
                 d.bumpAt = this.time; d.stats.bumps++;
                 const e = 2 * Math.sign(h.front || 1);
                 this.emit("bump", d, { force: h.force, kind: h.kind, x: c.x + Math.cos(c.a) * e, y: c.y + Math.sin(c.a) * e });
+                if (this.smash) this.smash(d, h);
             }
             this.work(d);
             if (!d.auto) return;

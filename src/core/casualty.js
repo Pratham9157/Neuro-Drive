@@ -99,7 +99,7 @@ NR.define(function (NR) {
                 if (inside && !h.car.wreck) { this.takeAway(p); continue; }
                 if (inside && !this.handled(h.car)) this.doorway(p);
                 this.gather(p);                                     // emergency.js sends the ambulance
-                if (h.tries > 60 || this.time - h.lain > 240) this.takeAway(p);
+                if ((h.tries > 60 || this.time - h.lain > 240) && (!this.fleet || this.unseen(p)) || this.time - h.lain > 900) this.takeAway(p);
             }
         },
         /** Off to hospital. Somebody else takes their place in the crowd, far from here. */
@@ -152,7 +152,7 @@ NR.define(function (NR) {
                 const f = NR.lerp(-4, -1.4, Math.min(1, q.st / 1.2)); B.x = c.x + Math.cos(c.a) * f; B.y = c.y + Math.sin(c.a) * f; B.a += NR.wrapAngle(c.a + PI - B.a) * 0.12; B.h = Math.min(0.95, B.h + dt * 0.4); carry();
                 q.staff.forEach((o, i) => { const s = i ? 0.8 : -0.8; place(o, c.x - Math.cos(c.a) * 4 - Math.sin(c.a) * s, c.y - Math.sin(c.a) * 4 + Math.cos(c.a) * s, c.a, 0.08, 0, ""); });
                 if (q.st < 1.6) return;
-                this.takeAway(p); this.emit("saved", null, { x: c.x, y: c.y });
+                this.takeAway(p); q.full = true; this.emit("saved", null, { x: c.x, y: c.y });
                 this.nextJob(q);
             }
         }

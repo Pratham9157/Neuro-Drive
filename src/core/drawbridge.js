@@ -3,11 +3,12 @@
  * fixed loop: in from the sea, round the basin, a rest at the quay, and out
  * again. Each time it needs the bridge, the lights turn red, the near gates
  * close, everyone still on the bridge drives off, the far gates close, and only
- * then does the road go up. Adds its methods to CitySim; `sim.draw` is its state,
+ * then does the road go up. Whoever sits on it through three warnings is
+ * fetched by the police. Adds its methods to CitySim; `sim.draw` is its state,
  * or null where there is no such bridge (the driving school).
  */
 NR.define(function (NR) {
-    const CRUISE = 5, TURNING = 2.4, EASE = 0.5, ASK = 100, WARN = 3.5, LIFT = 5, REST = 60, BOOM = 1.6;
+    const CRUISE = 5, TURNING = 2.4, EASE = 0.5, ASK = 100, WARN = 3.5, LIFT = 5, REST = 60, BOOM = 1.6, PATIENCE = 7, AGAIN = 13, WARNINGS = 3;
 
     Object.assign(NR.CitySim.prototype, {
         startBridge() {
@@ -42,20 +43,25 @@ NR.define(function (NR) {
                 if (this.tick % 6 === 0) q.busy = this.onBridge();
                 const busy = q.busy || (q.busy = this.onBridge());
                 q.wait = busy.length ? q.wait + dt : 0;
-                if (q.wait > 7 && this.player && (busy.includes(this.player.car) || busy.includes(this.walker)) && this.time - (q.told || -99) > 9) { q.told = this.time; this.emit("hurry", this.player); }
+                const mine = !!this.player && (busy.includes(this.player.car) || busy.includes(this.walker));
+                if (!mine) q.warned = 0;
+                else if (q.wait > PATIENCE && this.time - (q.told || -99) > AGAIN) {
+                    q.told = this.time; const gone = this.player.auto && !this.walker;       // the autopilot is doing its best
+                    if (gone || q.warned < WARNINGS) { q.warned = gone ? 1 : q.warned + 1; this.emit("hurry", this.player, { n: q.warned, of: WARNINGS }); } else this.callPolice();
+                }
                 if (!busy.length && q.booms.every(b => b.down === 1)) this.setBridge("up");
             }
             else if (q.phase === "up" && (q.angle = Math.min(1, q.angle + dt / LIFT)) === 1) this.setBridge("open");
             else if (q.phase === "lower" && (q.angle = Math.max(0, q.angle - dt / LIFT)) === 0) this.setBridge("down");
             // ── The gates ── near ones stop traffic coming on; the far ones stay up until the bridge is empty.
             for (const b of q.booms) {
-                const want = q.phase === "up" || q.phase === "open" || q.phase === "lower" || q.phase === "clear" && (b.near || !(q.busy && q.busy.length));
+                const want = !(q.phase === "clear" && this.rescues.some(r => r.phase !== "wait" && Math.abs(r.car.x - b.x) < 24 && Math.abs(r.car.y - q.y) < 12)) && (q.phase === "up" || q.phase === "open" || q.phase === "lower" || q.phase === "clear" && (b.near || !(q.busy && q.busy.length)));
                 if (want && !b.down && this.movers.some(o => Math.abs(o.x - b.x) < o.length / 2 + 1.5 && (o.y - q.y) * b.side > -1.5 && Math.abs(o.y - q.y) < 12)) continue;   // never onto a roof
                 b.down = NR.clamp(b.down + (want ? dt : -dt) / BOOM, 0, 1);
             }
             if (shut || q.walls.length) q.walls = q.booms.filter(b => b.down > 0.4).map(b => b.wall);
         },
-        setBridge(phase) { const q = this.draw; q.phase = phase; q.t = 0; q.wait = 0; q.busy = null; this.emit("bridge", null, { phase, x: q.mid, y: q.y }); },
+        setBridge(phase) { const q = this.draw; q.phase = phase; q.t = 0; q.wait = 0; q.busy = null; q.warned = 0; this.emit("bridge", null, { phase, x: q.mid, y: q.y }); },
         /** Metres from a car's nose to a closed gate on its way, or Infinity. `half` is half the car's length. */
         gateAhead(route, half, within) {
             if (!this.bridgeShut()) return Infinity;

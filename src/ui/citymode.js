@@ -20,7 +20,7 @@
         const thing = v.who && `a ${v.who.pace ? "person crossing" : v.who.type === 2 ? "truck" : "car"} ${v.gap < 2 ? "right in front" : Math.round(v.gap) + " m ahead"}`;
         const stop = { "red light": "the light is red", "amber light": "the light is changing", "junction is full": "the junction ahead is full", "giving way": "it is another car's turn", arriving: "this is the stop", drawbridge: "the bridge is open", roadworks: "a crew is mending a street lamp" }[v.why];
         const steer = Math.abs(s) < 0.08 ? ["Holding its lane", ""] : [`Steering ${s < 0 ? "left" : "right"}`, top(e.steer, Math.sign(s)) === "lane offset" ? "to get back to the middle of the lane" : "to follow the route"];
-        if (c.wreck) return [["Crashed", ""], ["Help", "is on the way"]];
+        if (c.wreck) return [["Crashed", ""], c.wreck.own ? ["Rolling", "until it is back on its wheels"] : ["Help", "is on the way"]];
         if (d.helped > 0) return [["Safety driver", "is steering for a moment"], ["", "because the brain stalled here twice"]];
         if (d.gazing) return [["Stopped", ""], ["Looking", "at something in the river"]];
         if (d.hold > 0) return [["Parked", ""], ["Waiting", d.job && d.job.state === "visit" ? "while the passenger looks around" : "while the passenger gets " + (d.job && d.job.state === "ride" ? "out" : "in")]];
@@ -46,7 +46,10 @@
             for (const b of panes) b.onclick = () => { for (const o of panes) { o.setAttribute("aria-selected", String(o === b)); $("pane-" + o.dataset.pane).hidden = o !== b; } if (this.sim) this.showSchool(); };
             const menu = on => { $("cityMenu").hidden = !on; $("menuBtn").setAttribute("aria-expanded", String(on)); if (on && !$("radio").hidden) $("radioBtn").click(); };
             $("menuBtn").onclick = () => menu($("cityMenu").hidden);
-            addEventListener("pointerdown", e => { if (!$("cityMenu").hidden && !e.target.closest("#cityMenu, #menuBtn")) menu(false); });
+            addEventListener("pointerdown", e => {
+                if (!$("cityMenu").hidden && !e.target.closest("#cityMenu, #menuBtn")) menu(false);
+                if (!$("radio").hidden && !e.target.closest("#radio, #radioBtn")) this.radio.open(false);   // the music plays on
+            });
             // The game may be open in two tabs. Take over what the other one saved, so neither overwrites the other's money.
             addEventListener("storage", e => { if (e.key !== "nr3d.city.career") return; this.vault.sync(); if (this.sim) { this.dress(); this.showCareer(); } if ($("shopDlg").open) this.garage.show(); });
             $("lightsSeg").querySelectorAll("button").forEach(b => { b.onclick = () => this.setLights(b.dataset.lights); });
@@ -61,10 +64,12 @@
             $("watchBtn").onclick = () => this.watch((this.sim.drivers.indexOf(this.focus) + 1) % this.sim.drivers.length);
             $("footBtn").onclick = () => this.walk();
             // Dragging looks around: round the car, round a sight, or on foot.
-            const stage = $("stage"); let held = null;
-            stage.addEventListener("pointerdown", e => { if (!this.sim || document.body.dataset.mode !== "city") return; held = [e.clientX, e.clientY]; stage.setPointerCapture(e.pointerId); });
-            stage.addEventListener("pointermove", e => { if (!held) return; this.view.drag(e.clientX - held[0], e.clientY - held[1]); held = [e.clientX, e.clientY]; });
-            for (const ev of ["pointerup", "pointercancel"]) stage.addEventListener(ev, () => { held = null; });
+            const stage = $("stage"); let held = null, finger = null;
+            // Whatever happens, the mouse is let go again: on release, when the window loses it, and if the release was never seen.
+            const letGo = () => { held = null; if (finger !== null && stage.hasPointerCapture(finger)) stage.releasePointerCapture(finger); finger = null; };
+            stage.addEventListener("pointerdown", e => { if (!this.sim || document.body.dataset.mode !== "city") return; if (e.button) return; held = [e.clientX, e.clientY]; finger = e.pointerId; stage.setPointerCapture(finger); });
+            stage.addEventListener("pointermove", e => { if (!held) return; if (!e.buttons) return letGo(); this.view.drag(e.clientX - held[0], e.clientY - held[1]); held = [e.clientX, e.clientY]; });
+            for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) stage.addEventListener(ev, letGo); addEventListener("blur", letGo); document.addEventListener("visibilitychange", letGo);
             stage.addEventListener("wheel", e => { if (document.body.dataset.mode === "city") this.view.zoom(Math.exp(Math.sign(e.deltaY) * 0.1)); }, { passive: true });
             $("cityPause").onclick = () => this.pause(!this.paused);
             $("schoolBtn").onclick = () => this.worker ? this.stopSchool() : this.startSchool();
@@ -265,12 +270,12 @@
         receipt(j, got) {
             const box = $("receipt"); clearTimeout(this.receiptT); document.body.classList.toggle("paid", !!j); if (!j) { box.classList.remove("show"); return; }
             const tour = !!j.tour, stars = Math.round(j.stars), most = j.fare * 0.4, row = (a, b, c = "") => { const li = document.createElement("li"), s = document.createElement("span"), v = document.createElement("b"); s.textContent = a; v.textContent = b; li.append(s, v); li.className = c; return li; };
-            text("receiptTitle", tour ? "Tour complete" : "Ride complete"); text("receiptWho", tour ? `${j.who} saw ${j.tour.stops.length} sights` : `${j.who} has arrived at ${j.at.name}`); text("receiptSum", "+" + money(got));
+            text("receiptTitle", tour ? "Tour complete" : "Ride complete"); text("receiptWho", tour ? `${j.who} saw ${j.tour.stops.length} ${j.tour.stops.length === 1 ? "sight" : "sights"}` : `${j.who} has arrived at ${j.at.name}`); text("receiptSum", "+" + money(got));
             $("receiptStars").replaceChildren(...[1, 2, 3, 4, 5].map(i => { const s = document.createElement("i"); s.textContent = "★"; if (i <= stars) s.className = "on"; return s; })); $("receiptStars").setAttribute("aria-label", `${stars} of 5 stars`);
             const rows = [row("Fare", money(j.fare)), j.tip < 0.005 ? row("No tip", money(0), "off") : j.tip > most - 0.01 ? row("Full tip", money(j.tip)) : row(`Tip (${money(most)} with 5 stars)`, money(j.tip))];
             if (!tour && j.par) rows.push(j.time <= j.par ? row("On time", `${clock(j.par - j.time)} to spare`) : row("Late", `by ${clock(j.time - j.par)}`, "bad"));
             $("receiptRows").replaceChildren(...rows);
-            text("receiptNote", j.notes.length ? `Lost stars for: ${j.notes.join(", ")}` : "Nothing to complain about. Perfect ride!"); $("receiptNote").classList.toggle("bad", j.notes.length > 0);
+            text("receiptNote", NR.rideNote(stars, j.notes)); $("receiptNote").classList.toggle("bad", j.notes.length > 0);
             box.classList.add("show"); this.receiptT = setTimeout(() => this.receipt(null), 3700);
         }
 
@@ -306,7 +311,7 @@
         /** Alarms and sirens, as loud as they are near. */
         emergencies() {
             const { sim } = this, me = sim.walker && this.focus === this.me ? sim.walker : this.focus.car, near = (o, far) => NR.clamp(1 - Math.hypot(o.x - me.x, o.y - me.y) / far, 0, 1); let alarm = 0, siren = 0;
-            if (!this.paused) { for (const c of sim.wrecks) if (c.alarm > 0) alarm = Math.max(alarm, near(c, 80)); for (const q of sim.rescues) if (q.kind !== "crane" && /coming|leave/.test(q.phase) && sim.help) siren = Math.max(siren, near(q.car, 170) ** 1.5); }
+            if (!this.paused) { for (const c of sim.wrecks) if (c.alarm > 0) alarm = Math.max(alarm, near(c, 80)); for (const q of sim.rescues) if (q.kind !== "crane" && q.car.siren && /coming|leave/.test(q.phase) && sim.help) siren = Math.max(siren, near(q.car, 170) ** 1.5); }
             this.sound.emergency(alarm, siren);
             if (!this.paused) for (const c of sim.wrecks) if (c.wreck.heat > 0) this.sound.fire(near(c, 60) * c.wreck.heat, 1 / 60);
         }
@@ -337,7 +342,7 @@
                 this.view.sparks(e.x, e.y, Math.min(20, 3 + Math.round(e.force * 2))); this.sound.crash(e.force, near);
                 if (d === this.focus) this.view.shake = Math.max(this.view.shake, Math.min(0.9, e.force * 0.06));
                 if (mine) { if (this.trip) this.trip.bumps++; if (e.kind === "tree") this.vault.note("trees"); }
-                fault(1, "a bump", e.kind === "lamp" ? "Street lamp down" : e.kind === "tree" ? "That tree is not moving" : e.kind === "sign" ? "You hit a road sign" : "Bump");
+                if (!(mine && d.car.wreck && d.car.wreck.own)) fault(1, "bumping into something", e.kind === "lamp" ? "Street lamp down" : e.kind === "tree" ? "That tree is not moving" : e.kind === "sign" ? "You hit a road sign" : "Bump");
             }
             if (e.type === "thud") { this.sound.crash(e.force, near); this.view.sparks(e.x, e.y, Math.min(12, Math.round(e.force)), 0.3); }
             if (e.type === "help" && near > 0.1 && this.sim.time - (this.helpAt ?? -99) > 45) { this.helpAt = this.sim.time; this.callout("Help is on the way", 2600); }
@@ -347,16 +352,17 @@
             if (e.type === "siren" && mine) this.toast("You are in the way of the rescue truck. Move your taxi a little.");
             if (e.type === "struck") {
                 this.sound.thump(1, near); this.sound.crash(2.5, near); this.sound.shout(near); if (mine) { if (this.trip) this.trip.bumps++; this.view.shake = Math.max(this.view.shake, 0.4); }
-                fault(4, "hit someone", "You hit someone!");
+                fault(4, "hitting someone", "You hit someone!");
             }
+            if (e.type === "flip" && mine) { this.sound.crash(14, 1); this.sound.thump(1, 1); this.view.shake = 1.1; if (this.trip) this.trip.bumps++; fault(3, "rolling the taxi over", "You rolled the taxi!"); }
             if (e.type === "flop") this.sound.thump(0.6, near);
             if (e.type === "gasp") this.shout(e, near, HELP);
             if (e.type === "lamp") { this.sound.clang(near); if (mine) this.vault.note("lamps"); }
             if (e.type === "makeway" && mine) this.toast("Move your taxi a little, so the crew can get to the lamp.");
             if (e.type === "works" && near > 0.1) for (const t of [0, 1, 2]) setTimeout(() => this.sound.beep(880, 0.2, 0.06 * near), t * 420);
             if (e.type === "fixed" && near > 0.35) { this.vault.note("mended"); this.callout("Street lamp mended. The road is open", 2400); this.sound.chime([523, 784]); }
-            if (e.type === "red") fault(1, "ran a red light", "Red light");
-            if (e.type === "scare") { fault(1, "scared someone", "Watch out for people"); this.shout(e, near, SCARED); }
+            if (e.type === "red") fault(1, "running a red light", "Red light");
+            if (e.type === "scare") { fault(1, "scaring someone", "Watch out for people"); this.shout(e, near, SCARED); }
             if (e.type === "pushin" && mine) {
                 const paid = this.vault.fine(NR.LINE_FINE); this.vault.note("pushedin"); this.showCareer(); this.sound.chime([330, 247, 185]);
                 this.callout(paid ? `You skipped the line. Fine: −${money(paid)}` : "You skipped the line, and cannot even pay the fine", 3600);
@@ -375,7 +381,7 @@
                 this.callout(q.name + (fresh ? "  (new)" : ""), 3400); this.arrive(q.id); if ((this.hints = (this.hints || 0) + 1) < 4) this.toast("Drag to look all around it. Press E to get out and walk."); this.sound.chime([659, 784, 988]);
             }
             if (e.type === "ready" && mine) { this.callout(e.job.tour.i < e.job.tour.stops.length ? `${e.job.who} is ready. Next: ${e.job.tour.stops[e.job.tour.i].name}` : `${e.job.who} has seen it all`, 2800); this.sound.chime([784, 988]); }
-            if (e.type === "left" && mine) { fault(1, "left someone behind", `You left ${e.job.who} behind! Go back`); this.sound.chime([440, 330]); }
+            if (e.type === "left" && mine) { fault(1, "leaving someone behind", `You left ${e.job.who} behind! Go back`); this.sound.chime([440, 330]); }
             if (e.type === "paid" && mine) {
                 const j = e.job, q = this.trip || {}, hand = !q.auto, got = this.vault.ride(j.fare + j.tip, j.stars, { hand, clean: !q.bumps }); this.trip = null;
                 this.countRide(j, hand, q);
@@ -386,7 +392,13 @@
             if (e.type === "stop" && mine) { this.callout(`Done. On to ${e.job.at.name}`, 2600); this.sound.chime([587, 740]); }
             if (e.type === "twist" && mine) { if (this.trip) this.trip.twist = true; this.callout(`${e.job.who} has a new idea: ${e.job.at.name}`, 3400); this.sound.chime([740, 587, 740]); }
             if (e.type === "bridge") { if (e.phase === "warn") this.sound.bell(NR.clamp(1 - Math.hypot(e.x - c.x, e.y - c.y) / 190, 0, 1)); if (e.phase === "up") this.shipHorn([2.4]); if (e.phase === "open") this.hooted = false; }
-            if (e.type === "hurry" && mine) { this.callout("A ship is waiting. Please clear the bridge", 2800); this.sound.horn(0.6); }
+            if (e.type === "hurry" && mine) { this.callout(e.n < e.of ? "A ship is waiting. Please clear the bridge" : "Last warning! Clear the bridge, or the police will", 3200); this.sound.horn(0.6); if (e.n === e.of) this.sound.chime([330, 247]); }
+            if (e.type === "caught" && mine) { this.callout("Police! Stay where you are", 3000); this.sound.door(true); }
+            if (e.type === "arrest" && mine) {
+                const paid = this.vault.fine(NR.BRIDGE_FINE); this.showCareer(); this.trip = null; if (this.focus !== d) this.watch(0); this.view.passing = null; this.view.snap = true; this.sound.chime([330, 247, 185]);
+                const b = document.body.classList; b.remove("arrested"); void document.body.offsetWidth; b.add("arrested"); setTimeout(() => b.remove("arrested"), 1900);
+                this.callout(paid ? `Arrested! Fine: −${money(paid)}` : "Arrested!", 4200); this.toast("You blocked the bridge for too long. When a ship is waiting, drive off it.");
+            }
             if (e.type === "closing") { const q = e.closure; if (q.detour) { this.vault.note("detours"); this.callout(`${q.name} on ${q.street}. New route`, 3600); this.sound.chime([440, 554, 440]); } }
             if (/^(board|sight|ready|paid)$/.test(e.type) && mine) this.showTour();
         }

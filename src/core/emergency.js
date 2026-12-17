@@ -5,19 +5,20 @@
  * is clear. The order is always the same: put the fire out and get people away
  * from it, take the hurt to hospital, then deal with the cars. A car that only
  * lies wrong is put back on its wheels; a burnt one is carried off, and turns
- * up again as good as new in another part of town. Adds its methods to CitySim.
+ * up again as good as new in another part of town. The trucks belong to the
+ * stations in depot.js and go back there. Adds its methods to CitySim.
  *
- * `sim.rescues` holds the trucks: { kind: "engine" | "ambulance" | "crane",
+ * `sim.rescues` holds the trucks that are out: { kind: "engine" | "ambulance" | "crane" | "police",
  * phase: "coming" | "work" | "shift" (to the next car) | "carry" (a car to where
- * it was parked) | "wait" | "leave",
+ * it was parked) | "wait" | "leave", unit: which one of sim.fleet it is,
  * at: the car or person it came for, car, route, staff, lat: metres left of its
  * lane }. A wreck has `who` (the person inside), `fire`, `heat`, `char` and
  * `burnt`.
  */
 NR.define(function (NR) {
-    const G = NR.CITY, PI = Math.PI, AWAY = 105, SCENE = 32, MOST = 3, SWERVE = 0.45, DECK = 1.27, RUN = 3.6, BURN_OUT = 100, FAR = 95, ARM = NR.ARM = 9.5;
+    const G = NR.CITY, PI = Math.PI, AWAY = 105, SCENE = 32, MOST = 3, SWERVE = 0.45, DECK = 1.27, RUN = 3.6, BURN_OUT = 150, FAR = 95, ARM = NR.ARM = 9.5;
     const MID = G.lane, SIDES = [MID, -0.5, 2 * MID + 0.5];       // where a truck can pass: the middle of the road, its right, its left
-    const KIT = { crane: { length: 8.4, near: 7.6, reach: ARM, far: 22 }, ambulance: { length: 6.4, near: 7.2, reach: 18, far: 42 }, engine: { length: 8.6, near: 10.5, reach: 14, far: 44 } };
+    const KIT = { crane: { length: 8.4, near: 7.6, reach: ARM, far: 22 }, ambulance: { length: 6.4, near: 7.2, reach: 18, far: 42 }, engine: { length: 8.6, near: 10.5, reach: 14, far: 44 }, police: { length: 4.6, near: 15, reach: 99, far: 60 } };
     /** The crane's work, in seconds after it stops: hook on, lift, turn, put down, let go. */
     const HOOK = NR.CRANE = { on: 4.2, up: 6.2, turned: 9, down: 11, off: 12, done: 13.6 };
     const P = {}, gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), ease = (a, b, v) => { const t = NR.clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -28,7 +29,7 @@ NR.define(function (NR) {
         /** Once a car has come to rest: is somebody hurt inside, and will it burn? Parked cars are empty. */
         judge(c) {
             const w = c.wreck, over = !!(Math.round(w.roll / (PI / 2)) % 4); w.judged = true;
-            if (c.home || w.who || w.taken || w.burnt || !over && w.harm < NR.SERIOUS) return;
+            if (w.own || c.home || w.who || w.taken || w.burnt || !over && w.harm < NR.SERIOUS) return;
             w.who = this.seat(c);
             if (c.type !== 2 && this.rand() < NR.clamp((w.harm - 7) / 18, 0, 0.5) + (over ? 0.15 : 0)) { w.fire = true; w.burn = 0; this.emit("blaze", null, { x: c.x, y: c.y, car: c }); }
         },
@@ -58,7 +59,7 @@ NR.define(function (NR) {
         /** Is this too close to a burning car? */
         hot(x, y, m = 5.5) { return this.wrecks.some(c => c.wreck.fire && Math.hypot(c.x - x, c.y - y) < m); },
         /** Does this car need anybody's help? */
-        needy(c) { const w = c.wreck; return !!(w.fire || w.who || w.taken || w.burnt) || this.bent(c) && !this.mild(c); },
+        needy(c) { const w = c.wreck; return !w.own && !!(w.fire || w.who || w.taken || w.burnt) || this.bent(c) && !this.mild(c); },
         /** Are people working on this car? Then nothing can push it. */
         handled(c) { return this.rescues.some(q => q.phase === "work" && (q.at === c || q.at.hurt && q.at.hurt.car === c)); },
 
@@ -73,7 +74,7 @@ NR.define(function (NR) {
         /** Twice a second: sort what is wrong into scenes, and see that each has the help its size calls for. */
         respond() {
             if (!this.help) return this.clearFar();
-            const left = this.wrecks.concat(this.fallen.filter(p => p.hurt.state !== "fly"));
+            const left = this.wrecks.filter(c => !c.wreck.own).concat(this.fallen.filter(p => p.hurt.state !== "fly"));
             while (left.length) {
                 const scene = [left.pop()];
                 for (const o of scene) for (let i = left.length - 1; i >= 0; i--) if (gap(o, left[i]) < SCENE) scene.push(...left.splice(i, 1));
@@ -83,9 +84,12 @@ NR.define(function (NR) {
                     if (kind === "crane" && scene.some(o => o.hurt && (this.due("ambulance", o) || o.hurt.state === "pulled"))) continue;
                     const want = Math.min(MOST, kind === "engine" ? all.length : Math.max(Math.ceil(all.length / 2), kind === "crane" ? all.filter(o => o.wreck.burnt || o.wreck.fire).length : 0));
                     const here = this.rescues.filter(q => q.kind === kind && q.phase !== "leave" && scene.some(o => gap(q.phase === "coming" ? q.goal : q.car, o) < SCENE + 10)).length; if (here >= want) continue;
-                    const o = all.find(u => this.ready(kind, u) && !this.claimed(kind, u)); if (!o) continue;
+                    const o = all.find(u => this.ready(kind, u) && !this.claimed(kind, u)) || this.fleet && kind === "ambulance" && all.find(u => trapped(u) && !this.claimed(kind, u)); if (!o) continue;   // it is a long way: the ambulance sets off while the fire still burns
+                    if (this.fleet && !this.pick(kind, o)) continue;       // all of them are out: the next one to be free comes here
                     if (this.dispatch(kind, o)) this.emit("help", null, { x: o.x, y: o.y, kind, scale: want }); else if (kind === "ambulance") o.hurt.tries++; else if (kind === "crane") o.wreck.tries += 0.1;
                 }
+                // The police keep the road clear, at anything worse than a bent car.
+                if (this.fleet && scene.some(o => this.due("engine", o) || this.due("ambulance", o)) && !this.rescues.some(q => q.kind === "police" && !q.arrest && q.phase !== "leave" && scene.some(o => gap(q.goal, o) < SCENE + 10)) && this.pick("police", scene[0])) this.dispatch("police", { x: scene[0].x, y: scene[0].y, a: scene[0].a });
             }
         },
         /**
@@ -111,7 +115,7 @@ NR.define(function (NR) {
             q.staff = []; q.spray = false;
             if (q.phase === "coming") {                           // sorted out before it got here: perhaps the car next to it needs it
                 const from = q.kind === "ambulance" ? this.fallen : this.wrecks, u = from.find(v => gap(v, q.goal) < SCENE && this.ready(q.kind, v) && !this.claimed(q.kind, v, q));
-                if (u) q.at = u; else if (!from.some(v => gap(v, q.goal) < SCENE && this.due(q.kind, v))) this.depart(q); else this.driveRescue(q, Math.max(0, gap(q.car, q.goal) - 14));
+                if (u) q.at = u; else if (!from.some(v => gap(v, q.goal) < SCENE && (this.due(q.kind, v) || v.hurt && v.hurt.state === "pulled"))) this.depart(q); else this.driveRescue(q, Math.max(0, gap(q.car, q.goal) - 14));
                 return;
             }
             if (o) { q.at = o; q.idle = 0; if (gap(o, q.car) < KIT[q.kind].reach) this.begin(q); else Object.assign(q, { phase: "shift", t: 0, stuck: 0, gap: undefined }); return; }
@@ -126,7 +130,9 @@ NR.define(function (NR) {
             if (this.tick % 30 === 0 && (!this.help || this.wrecks.length || this.fallen.length)) this.respond();
             for (const q of this.rescues.slice()) {
                 const c = q.car; q.t += NR.DT;
-                if (q.phase === "leave") {
+                if (q.phase === "leave" && q.unit) this.goingHome(q);
+                else if (q.kind === "police") this.stepPolice(q);
+                else if (q.phase === "leave") {
                     const left = this.driveRescue(q, 99), p = this.player;
                     // No way past: back the way it came, then forwards again. After a few tries the other trucks squeeze past it.
                     if (q.stuck > 2.5) { q.back = !q.back; q.stuck = 0; q.gap = undefined; q.squeeze = (q.squeeze || 0) + 1; }
@@ -162,11 +168,18 @@ NR.define(function (NR) {
             }
             return null;
         },
-        /** Sends a truck with a siren to `at`, from the side where fewer are standing. It keeps to the middle of the road, where the others leave it room. */
-        dispatch(kind, at) {
-            const l = this.city.locate(at.x, at.y, at.hurt ? 0 : at.a).lane; if (l.gate && this.bridgeShut()) return null;
+        /** Sends a truck with a siren to `at`, from the side where fewer are standing. It keeps to the middle of the road, where the others leave it room. `gates`: even over the bridge that opens. */
+        dispatch(kind, at, gates = false) {
+            const l = this.city.locate(at.x, at.y, at.hurt ? 0 : at.a).lane; if (l.gate && this.bridgeShut() && !gates) return null;
             const there = lane => this.rescues.filter(q => q.lane === lane && q.phase !== "leave").length;
             const ways = [l, l.twin].filter(q => q && !this.shut.has(q.id)).map(lane => ({ lane, s: lane.project(at.x, at.y).s })).sort((a, b) => there(a.lane) - there(b.lane) || (b.s > 12) - (a.s > 12));
+            if (this.fleet) {
+                const u = this.pick(kind, at); if (!u) return null;
+                const all = ways.map(w => ({ ...w, way: this.wayFor(u, w.lane, NR.clamp(w.s, 2, w.lane.len - 1), gates || w.lane.gate) })).filter(w => w.way); if (!all.length) return null;
+                const w = all.sort((a, b) => there(a.lane) - there(b.lane) || a.way.metres - b.way.metres)[0], old = u.q; if (old) this.rescues.splice(this.rescues.indexOf(old), 1);
+                const lat = old ? old.lat : 0, q = u.q = { kind, unit: u, car: u.car, lane: w.lane, route: w.way.route, phase: "coming", t: 0, stuck: 0, at, goal: { x: at.x, y: at.y }, staff: [], lat, want: MID, side: MID, yaw: old ? old.yaw : 0, back: false, spray: false, cargo: null, limit: 75 + w.way.metres / 6 };
+                Object.assign(u.car, { siren: true, crew: false, calm: true }); this.rescues.push(q); this.list(); return q;
+            }
             for (const w of ways) {
                 const way = this.approach(w.lane, NR.clamp(w.s, 2, w.lane.len - 1), 8, MID); if (!way) continue;
                 const p = way.at, car = { ...p, px: p.x, py: p.y, pa: p.a, vf: 9, length: KIT[kind].length, width: 2.4, type: 2, rank: 0, siren: true, calm: true };
@@ -177,8 +190,8 @@ NR.define(function (NR) {
         },
         /** Metres of open road ahead of a truck with a siren if it keeps to `lat`. Cars that have pulled over do not count. */
         wayClear(q, lat) {
-            const c = q.car, cs = Math.cos(c.a), sn = Math.sin(c.a), half = c.length / 2, near = (o, m) => Math.abs(o.x - c.x) < m && Math.abs(o.y - c.y) < m, mine = q.kind === "crane" ? q.at : null;
-            const list = this.movers.filter(o => o !== c && o !== mine && !(q.squeeze > 2 && o.siren) && near(o, 38) && (o.x - c.x) * cs + (o.y - c.y) * sn > 0), folk = this.people.concat(this.walker && !this.walker.cabin ? this.walker : [], this.rescues.flatMap(r => r.staff)).filter(p => (p.road || p.pose !== undefined) && !trapped(p) && near(p, 34));
+            const c = q.car, cs = Math.cos(c.a), sn = Math.sin(c.a), half = c.length / 2, near = (o, m) => Math.abs(o.x - c.x) < m && Math.abs(o.y - c.y) < m, mine = q.kind === "crane" ? q.at : null, yard = !!q.unit && this.atYard(q), pass = q.squeeze > 2 || yard && q.stuck > 2.5;
+            const list = this.movers.filter(o => o !== c && o !== mine && o !== q.cargo && !(pass && (o.siren || o.crew)) && near(o, 38) && (o.x - c.x) * cs + (o.y - c.y) * sn > 0), folk = this.people.concat(this.walker && !this.walker.cabin ? this.walker : [], this.rescues.flatMap(r => r.staff)).filter(p => (p.road || p.pose !== undefined || yard && q.stuck < 9) && !trapped(p) && near(p, 34));
             if (lat === q.want) q.blocker = null;
             for (let d = half + 0.5; d < 30; d += 1.5) {
                 q.route.at(d, P); const e = q.lat + NR.clamp(lat - q.lat, -d * SWERVE, d * SWERVE), x = P.x + Math.sin(P.a) * e, y = P.y - Math.cos(P.a) * e, me = { x, y, a: P.a }, o = list.find(u => NR.boxHit(me, u, 1.5, c.width - 0.3, u.length, u.width));
@@ -199,15 +212,21 @@ NR.define(function (NR) {
                 r.s += c.vf * dt; while (r.s < 0 && r.i > 0) r.s += r.pieces[--r.i].len; if (r.s < 0) { r.s = 0; c.vf = 0; }
                 set(); let left = r.s; for (let i = 0; i < r.i; i++) left += r.pieces[i].len; return left;
             }
-            const left = r.left();
-            if (this.tick % 5 === 0 || q.gap === undefined) {
+            const left = r.left(), yard = !!q.unit && this.atYard(q), mid = yard ? 0 : q.side !== undefined ? q.side : MID;
+            if (q.unit) this.ghosting(q);
+            if (q.ghost) { q.gap = 40; q.want = mid; q.blocker = null; }
+            else if (yard && q.want !== 0) { q.want = 0; q.gap = this.wayClear(q, 0); }
+            else if (!yard && r.piece.from && q.want === 0) q.want = mid;
+            else if (this.tick % 5 === 0 || q.gap === undefined) {
                 q.gap = this.wayClear(q, q.want);
                 // Something stands in the way: try the rest of the road. Back to the middle when that is open.
-                if (q.gap < Math.min(18, room) && r.piece.from) for (const e of SIDES) if (e !== q.want) { const g = this.wayClear(q, e); if (g > q.gap + 6) { q.want = e; q.gap = g; } }
-                if (q.want !== MID && q.gap >= 18 && this.wayClear(q, MID) >= 30) q.want = MID;
+                if (q.gap < Math.min(18, room) && r.piece.from && !yard) for (const e of SIDES) if (e !== q.want) { const g = this.wayClear(q, e); if (g > q.gap + 6) { q.want = e; q.gap = g; } }
+                if (q.want !== mid && q.gap >= 18 && this.wayClear(q, mid) >= 30) q.want = mid;
+                // A car that will not move, and no room beside it: in the end there has to be.
+                if (q.unit && q.stuck > 14 && q.blocker && q.blocker !== (this.player && this.player.car) && !q.blocker.wreck) q.ghost = true;
             }
-            const v = Math.min(r.piece.turn ? 6.5 : 14, r.piece.pace(r.s) * 1.1, Math.sqrt(Math.max(0, q.gap - 1.2) * 6), Math.sqrt(Math.max(0, Math.min(left, room)) * 5), Math.abs(q.want - q.lat) > 0.3 ? 5 : 99);
-            c.vf += NR.clamp(v - c.vf, -8 * dt, 3.5 * dt); if (c.vf < 0.05) c.vf = 0;
+            const v = q.ghost ? Math.min(this.ghostPace(q), Math.sqrt(Math.max(0, Math.min(left, room)) * 5)) : Math.min(r.piece.yard ? 6 : r.piece.turn ? 6.5 : 16, r.piece.pace(r.s) * 1.1, Math.sqrt(Math.max(0, q.gap - 1.2) * 6), Math.sqrt(Math.max(0, Math.min(left, room)) * 5), Math.abs(q.want - q.lat) > 0.3 ? 5 : 99);
+            c.vf += NR.clamp(v - c.vf, -8 * dt, (q.far ? 9 : 3.5) * dt); if (c.vf < 0.05) c.vf = 0;
             q.stuck = c.vf < 0.3 ? q.stuck + dt : 0;
             const m = c.vf * dt, e = NR.clamp(q.want - q.lat, -m * SWERVE, m * SWERVE); q.lat += e; if (m > 0) q.yaw = (q.yaw || 0) + (Math.atan(e / m) - (q.yaw || 0)) * Math.min(1, 5 * dt);
             r.move(m); set(); return left;
@@ -223,12 +242,13 @@ NR.define(function (NR) {
             const beside = q.kind === "crane" && off > 4.4, left = this.driveRescue(q, beside ? 99 : Math.max(0, dist - K.near));
             if (q.stuck > 3 && this.player && q.blocker === this.player.car) this.beg();
             if (q.car.vf < 0.1 && (dist < K.near + 0.6 && !beside || left < 0.6 && dist < K.far || q.stuck > 4 && dist < K.far)) { this.begin(q); return true; }
-            if (q.t > (dist < 60 ? 120 : 75)) { this.endRescue(q); return false; }
+            if (q.t > (q.limit || 75) + (dist < 60 ? 45 : 0)) { if (q.unit) this.depart(q); else this.endRescue(q); return false; }
         },
         /** The player is in the way. */
         beg() { if (this.time - (this.begged || -99) > 8) { this.begged = this.time; this.emit("siren", this.player); } },
         /** Home again: straight on from here, or back if that is blocked. */
         depart(q) {
+            if (q.unit && this.sendHome(q)) { Object.assign(q, { phase: "leave", t: 0, stuck: 0, gap: undefined, staff: [], spray: false, back: false, squeeze: 0, side: undefined, hurry: 0 }); return; }
             const r = q.route, past = r.pieces.slice(0, r.i), pieces = [r.piece]; let room = r.piece.len - r.s;
             while (room < AWAY * 1.5) {
                 const l = pieces[pieces.length - 1]; if (!l.from) { pieces.push(l.lane); room += l.lane.len; continue; }
@@ -237,7 +257,21 @@ NR.define(function (NR) {
             const route = new NR.Route(past.concat(pieces), r.s); route.i = past.length;
             Object.assign(q, { phase: "leave", t: 0, stuck: 0, gap: undefined, staff: [], spray: false, back: false, squeeze: 0, route });
         },
-        endRescue(q) { const i = this.rescues.indexOf(q); if (i >= 0) this.rescues.splice(i, 1); if (q.cargo) this.deliver(q.cargo); this.list(); },
+        /** On the way back to the station. Clear of the accident the siren goes off, and it drives like everybody else. */
+        goingHome(q) {
+            const c = q.car; let left;
+            if (this.tick % 30 === 0 || q.easy === undefined) q.easy = q.t > 2 && q.t > q.hurry && !this.wrecks.some(o => o !== q.cargo && gap(o, c) < 45) && !this.fallen.some(p => gap(p, c) < 45) && !this.rescues.some(o => o !== q && o.phase !== "leave" && gap(o.car, c) < 30);
+            if (q.easy && !q.back) {
+                Object.assign(c, { siren: false, crew: true }); left = this.cruise(q, true);
+                if (q.stuck > 14) { q.stuck = 0; q.easy = false; q.hurry = q.t + 15; }      // boxed in: out of this with the siren on
+            } else {
+                Object.assign(c, { siren: true, crew: false }); left = this.driveRescue(q, 99);
+                if (q.stuck > 2.5 && !this.atYard(q)) { q.back = !q.back; q.stuck = 0; q.gap = undefined; q.squeeze = (q.squeeze || 0) + 1; if (q.squeeze > 5) { q.ghost = true; q.back = false; } }
+            }
+            if (q.cargo) this.aboard(q);
+            if (!q.back && left < 0.5 && q.route.piece.yard) this.endRescue(q);
+        },
+        endRescue(q) { const i = this.rescues.indexOf(q); if (i >= 0) this.rescues.splice(i, 1); if (q.cargo) this.deliver(q.cargo); if (q.unit) this.parkUnit(q.unit); this.list(); },
         /** What a truck has carried off: a burnt car is replaced, any other is back where it belongs. */
         deliver(c) { if (c.wreck.burnt) return this.renew(c); const b = this.berth(c); Object.assign(c, { x: b.x, y: b.y, a: b.a, px: b.x, py: b.y, pa: b.a }); c.wreck.roll = c.wreck.z = 0; this.settle(c); },
 
